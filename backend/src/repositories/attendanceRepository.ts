@@ -13,6 +13,9 @@ export interface RecordCheckInInput {
   status: AttendanceStatus;
   verificationStatus: VerificationStatus;
   verificationScore?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  distanceMeters?: number | null;
   evidence?: {
     storageKey: string;
     mimeType: string;
@@ -37,6 +40,12 @@ export async function findParticipantAttendanceByDate(
       attendanceDate: true,
       checkInAt: true,
       checkOutAt: true,
+      checkInLatitude: true,
+      checkInLongitude: true,
+      checkInDistanceMeters: true,
+      checkOutLatitude: true,
+      checkOutLongitude: true,
+      checkOutDistanceMeters: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -53,6 +62,9 @@ export async function createCheckInAttendance(input: RecordCheckInInput) {
       status: input.status,
       verificationStatus: input.verificationStatus,
       verificationScore: input.verificationScore ?? null,
+      checkInLatitude: input.latitude ?? null,
+      checkInLongitude: input.longitude ?? null,
+      checkInDistanceMeters: input.distanceMeters ?? null,
       evidences: input.evidence
         ? {
             create: {
@@ -69,6 +81,12 @@ export async function createCheckInAttendance(input: RecordCheckInInput) {
       attendanceDate: true,
       checkInAt: true,
       checkOutAt: true,
+      checkInLatitude: true,
+      checkInLongitude: true,
+      checkInDistanceMeters: true,
+      checkOutLatitude: true,
+      checkOutLongitude: true,
+      checkOutDistanceMeters: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -79,6 +97,9 @@ export async function createCheckInAttendance(input: RecordCheckInInput) {
 export interface RecordCheckOutInput {
   attendanceId: string;
   checkOutAt: Date;
+  latitude?: number | null;
+  longitude?: number | null;
+  distanceMeters?: number | null;
   evidence?: {
     storageKey: string;
     mimeType: string;
@@ -92,6 +113,9 @@ export async function recordCheckOutAttendance(input: RecordCheckOutInput) {
       where: { id: input.attendanceId },
       data: {
         checkOutAt: input.checkOutAt,
+        checkOutLatitude: input.latitude ?? null,
+        checkOutLongitude: input.longitude ?? null,
+        checkOutDistanceMeters: input.distanceMeters ?? null,
       },
       select: {
         id: true,
@@ -159,6 +183,12 @@ export async function listParticipantAttendanceHistory(
       attendanceDate: true,
       checkInAt: true,
       checkOutAt: true,
+      checkInLatitude: true,
+      checkInLongitude: true,
+      checkInDistanceMeters: true,
+      checkOutLatitude: true,
+      checkOutLongitude: true,
+      checkOutDistanceMeters: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -323,6 +353,12 @@ export async function findAttendanceDetailForAdmin(id: string) {
       attendanceDate: true,
       checkInAt: true,
       checkOutAt: true,
+      checkInLatitude: true,
+      checkInLongitude: true,
+      checkInDistanceMeters: true,
+      checkOutLatitude: true,
+      checkOutLongitude: true,
+      checkOutDistanceMeters: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,

@@ -122,18 +122,24 @@ model FaceTemplate {
 }
 
 model Attendance {
-  id                 String             @id @default(cuid())
-  participantId      String
-  attendanceDate     DateTime           @db.Date
-  checkInAt          DateTime?
-  checkOutAt         DateTime?
-  status             AttendanceStatus
-  verificationStatus VerificationStatus
-  verificationScore  Float?
-  isCorrected        Boolean            @default(false)
-  notes              String?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  id                     String             @id @default(cuid())
+  participantId          String
+  attendanceDate         DateTime           @db.Date
+  checkInAt              DateTime?
+  checkOutAt             DateTime?
+  status                 AttendanceStatus
+  verificationStatus     VerificationStatus
+  verificationScore      Float?
+  checkInLatitude        Float?
+  checkInLongitude       Float?
+  checkInDistanceMeters  Int?
+  checkOutLatitude       Float?
+  checkOutLongitude      Float?
+  checkOutDistanceMeters Int?
+  isCorrected            Boolean            @default(false)
+  notes                  String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
 
   participant    Participant               @relation(fields: [participantId], references: [id], onDelete: Restrict)
   evidences      AttendanceEvidence[]
@@ -168,6 +174,10 @@ model AttendanceSetting {
   checkOutEndTime      String   @default("21:00")
   faceMatchThreshold   Float    @default(0.50)
   saveEvidence         Boolean  @default(true)
+  requireLocation      Boolean  @default(false)
+  officeLatitude       Float?
+  officeLongitude      Float?
+  officeRadiusMeters   Int      @default(150)
   updatedById          String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt

@@ -77,6 +77,10 @@ async function runTests() {
         checkOutEndTime: '21:00',
         faceMatchThreshold: 0.5,
         saveEvidence: true,
+        requireLocation: false,
+        officeLatitude: null,
+        officeLongitude: null,
+        officeRadiusMeters: 150,
       },
       update: {
         checkInStartTime: '06:00',
@@ -86,6 +90,10 @@ async function runTests() {
         checkOutEndTime: '21:00',
         faceMatchThreshold: 0.5,
         saveEvidence: true,
+        requireLocation: false,
+        officeLatitude: null,
+        officeLongitude: null,
+        officeRadiusMeters: 150,
       },
     });
     assert.equal(setting.lateToleranceMinutes, 10);
@@ -356,6 +364,10 @@ async function runTests() {
           checkOutEndTime: originalSetting.checkOutEndTime,
           faceMatchThreshold: originalSetting.faceMatchThreshold,
           saveEvidence: originalSetting.saveEvidence,
+          requireLocation: originalSetting.requireLocation,
+          officeLatitude: originalSetting.officeLatitude,
+          officeLongitude: originalSetting.officeLongitude,
+          officeRadiusMeters: originalSetting.officeRadiusMeters,
           updatedById: originalSetting.updatedById,
         },
       });

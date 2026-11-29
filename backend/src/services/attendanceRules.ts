@@ -10,12 +10,23 @@ export interface AttendanceRuleConfig {
   checkOutEndTime: string;
 }
 
+export interface GeofenceConfig {
+  requireLocation: boolean;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  officeRadiusMeters: number;
+}
+
 export interface PublicAttendanceRules {
   checkInStartTime: string;
   workStartTime: string;
   lateToleranceMinutes: number;
   workEndTime: string;
   checkOutEndTime: string;
+  requireLocation: boolean;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  officeRadiusMeters: number;
 }
 
 export interface AttendanceRuleValidationIssue {
@@ -28,7 +39,7 @@ export const MIN_LATE_TOLERANCE_MINUTES = 0;
 export const MAX_LATE_TOLERANCE_MINUTES = 180;
 
 export function toPublicAttendanceRules(
-  setting: AttendanceRuleConfig,
+  setting: AttendanceRuleConfig & Partial<GeofenceConfig>,
 ): PublicAttendanceRules {
   return {
     checkInStartTime: setting.checkInStartTime,
@@ -36,6 +47,10 @@ export function toPublicAttendanceRules(
     lateToleranceMinutes: setting.lateToleranceMinutes,
     workEndTime: setting.workEndTime,
     checkOutEndTime: setting.checkOutEndTime,
+    requireLocation: setting.requireLocation ?? false,
+    officeLatitude: setting.officeLatitude ?? null,
+    officeLongitude: setting.officeLongitude ?? null,
+    officeRadiusMeters: setting.officeRadiusMeters ?? 150,
   };
 }
 
@@ -158,4 +173,163 @@ export function assertCheckOutWithinRules(
       'AFTER_ATTENDANCE_END',
     );
   }
+}
+
+export const MIN_OFFICE_RADIUS_METERS = 25;
+export const MAX_OFFICE_RADIUS_METERS = 5000;
+export const DEFAULT_OFFICE_RADIUS_METERS = 150;
+
+const EARTH_RADIUS_METERS = 6_371_000;
+
+function toRadians(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+export function calculateDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+  const sinDLat = Math.sin(dLat / 2);
+  const sinDLon = Math.sin(dLon / 2);
+  const a =
+    sinDLat * sinDLat +
+    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * sinDLon * sinDLon;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return EARTH_RADIUS_METERS * c;
+}
+
+export interface GeofenceRuleValidationIssue {
+  field: keyof GeofenceConfig;
+  message: string;
+}
+
+export function validateGeofenceRuleLogic(input: {
+  requireLocation: boolean;
+  officeLatitude: number | null | undefined;
+  officeLongitude: number | null | undefined;
+  officeRadiusMeters: number;
+}): GeofenceRuleValidationIssue[] {
+  const issues: GeofenceRuleValidationIssue[] = [];
+
+  if (
+    !Number.isInteger(input.officeRadiusMeters) ||
+    input.officeRadiusMeters < MIN_OFFICE_RADIUS_METERS ||
+    input.officeRadiusMeters > MAX_OFFICE_RADIUS_METERS
+  ) {
+    issues.push({
+      field: 'officeRadiusMeters',
+      message: `Radius kantor harus berupa bilangan bulat antara ${MIN_OFFICE_RADIUS_METERS} hingga ${MAX_OFFICE_RADIUS_METERS} meter.`,
+    });
+  }
+
+  const hasLat = input.officeLatitude !== null && input.officeLatitude !== undefined;
+  const hasLon = input.officeLongitude !== null && input.officeLongitude !== undefined;
+
+  if (hasLat !== hasLon) {
+    issues.push({
+      field: hasLat ? 'officeLongitude' : 'officeLatitude',
+      message: 'Koordinat latitude dan longitude kantor harus diisi berpasangan.',
+    });
+  }
+
+  if (
+    hasLat &&
+    (!Number.isFinite(input.officeLatitude) ||
+      input.officeLatitude! < -90 ||
+      input.officeLatitude! > 90)
+  ) {
+    issues.push({
+      field: 'officeLatitude',
+      message: 'Latitude kantor harus berada di antara -90 hingga 90.',
+    });
+  }
+
+  if (
+    hasLon &&
+    (!Number.isFinite(input.officeLongitude) ||
+      input.officeLongitude! < -180 ||
+      input.officeLongitude! > 180)
+  ) {
+    issues.push({
+      field: 'officeLongitude',
+      message: 'Longitude kantor harus berada di antara -180 hingga 180.',
+    });
+  }
+
+  if (input.requireLocation && (!hasLat || !hasLon)) {
+    issues.push({
+      field: 'officeLatitude',
+      message:
+        'Titik koordinat kantor wajib diisi sebelum mengaktifkan validasi lokasi GPS.',
+    });
+  }
+
+  return issues;
+}
+
+export function assertAttendanceWithinOfficeLocation(
+  config: GeofenceConfig,
+  coords: { latitude?: number; longitude?: number },
+): number | null {
+  const hasUserCoords =
+    typeof coords.latitude === 'number' &&
+    Number.isFinite(coords.latitude) &&
+    typeof coords.longitude === 'number' &&
+    Number.isFinite(coords.longitude);
+
+  const hasOfficeCoords =
+    typeof config.officeLatitude === 'number' &&
+    Number.isFinite(config.officeLatitude) &&
+    typeof config.officeLongitude === 'number' &&
+    Number.isFinite(config.officeLongitude);
+
+  if (!config.requireLocation) {
+    if (hasUserCoords && hasOfficeCoords) {
+      return Math.round(
+        calculateDistanceMeters(
+          coords.latitude!,
+          coords.longitude!,
+          config.officeLatitude!,
+          config.officeLongitude!,
+        ),
+      );
+    }
+    return null;
+  }
+
+  if (!hasOfficeCoords) {
+    throw AppError.badRequest(
+      'Titik lokasi kantor belum dikonfigurasi oleh admin.',
+      'OFFICE_LOCATION_NOT_CONFIGURED',
+    );
+  }
+
+  if (!hasUserCoords) {
+    throw AppError.badRequest(
+      'Lokasi GPS wajib diaktifkan untuk melakukan presensi di area kantor.',
+      'LOCATION_REQUIRED',
+    );
+  }
+
+  const distanceMeters = Math.round(
+    calculateDistanceMeters(
+      coords.latitude!,
+      coords.longitude!,
+      config.officeLatitude!,
+      config.officeLongitude!,
+    ),
+  );
+
+  if (distanceMeters > config.officeRadiusMeters) {
+    throw AppError.badRequest(
+      `Lokasi Anda berada ${distanceMeters} m dari titik kantor (maksimal radius ${config.officeRadiusMeters} m). Silakan lakukan presensi dari area kantor.`,
+      'OUTSIDE_OFFICE_LOCATION',
+    );
+  }
+
+  return distanceMeters;
 }

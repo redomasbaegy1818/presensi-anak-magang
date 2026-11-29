@@ -7,6 +7,7 @@ import type { AdminUpdateSettingsInput } from '../validation/adminSchemas.js';
 import {
   toPublicAttendanceRules,
   validateAttendanceRuleLogic,
+  validateGeofenceRuleLogic,
 } from './attendanceRules.js';
 
 function mapSettingForAdminResponse(
@@ -32,7 +33,15 @@ export async function updateAdminAttendanceSettings(
   adminUserId: string,
   input: AdminUpdateSettingsInput,
 ) {
-  const issues = validateAttendanceRuleLogic(input);
+  const issues = [
+    ...validateAttendanceRuleLogic(input),
+    ...validateGeofenceRuleLogic({
+      requireLocation: input.requireLocation,
+      officeLatitude: input.officeLatitude ?? null,
+      officeLongitude: input.officeLongitude ?? null,
+      officeRadiusMeters: input.officeRadiusMeters,
+    }),
+  ];
   if (issues.length > 0) {
     const details: Record<string, string[]> = {};
     for (const issue of issues) {
@@ -55,6 +64,10 @@ export async function updateAdminAttendanceSettings(
     workEndTime: input.workEndTime,
     checkOutEndTime: input.checkOutEndTime,
     saveEvidence: input.saveEvidence,
+    requireLocation: input.requireLocation,
+    officeLatitude: input.officeLatitude ?? null,
+    officeLongitude: input.officeLongitude ?? null,
+    officeRadiusMeters: input.officeRadiusMeters,
     updatedById: adminUserId,
   });
 

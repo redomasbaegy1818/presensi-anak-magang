@@ -1,7 +1,29 @@
 import { z } from 'zod';
 
+const optionalFiniteCoord = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === '') {
+      return undefined;
+    }
+    const num = Number(val);
+    return Number.isFinite(num) ? num : Number.NaN;
+  },
+  z
+    .number({ invalid_type_error: 'Koordinat GPS tidak valid.' })
+    .finite('Koordinat GPS tidak valid.')
+    .optional(),
+);
+
 export const attendanceMarkBodySchema = z.object({
   type: z.enum(['CHECK_IN', 'CHECK_OUT']).optional(),
+  latitude: optionalFiniteCoord.refine(
+    (val) => val === undefined || (val >= -90 && val <= 90),
+    'Latitude harus berada di antara -90 hingga 90.',
+  ),
+  longitude: optionalFiniteCoord.refine(
+    (val) => val === undefined || (val >= -180 && val <= 180),
+    'Longitude harus berada di antara -180 hingga 180.',
+  ),
 });
 
 export const attendanceHistoryQuerySchema = z.object({

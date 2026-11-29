@@ -15,11 +15,16 @@ export function getTodayAttendance(): Promise<TodayAttendanceSummary> {
 export function markAttendanceFrame(
   imageBlob: Blob,
   type?: AttendanceActionType,
+  coords?: { latitude: number; longitude: number },
 ): Promise<AttendanceMarkResponse> {
   const formData = new FormData();
   formData.append('image', imageBlob, 'frame.jpg');
   if (type) {
     formData.append('type', type);
+  }
+  if (coords) {
+    formData.append('latitude', String(coords.latitude));
+    formData.append('longitude', String(coords.longitude));
   }
 
   return apiRequest<AttendanceMarkResponse>('/participant/attendance/mark', {

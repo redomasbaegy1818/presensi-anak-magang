@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { validateAttendanceRuleLogic } from '../services/attendanceRules.js';
+import {
+  DEFAULT_OFFICE_RADIUS_METERS,
+  validateAttendanceRuleLogic,
+  validateGeofenceRuleLogic,
+} from '../services/attendanceRules.js';
 import {
   isValidCalendarDate,
   normalizePhone,
@@ -222,6 +226,23 @@ export const adminReportExportQuerySchema = adminReportQuerySchema.and(
   }),
 );
 
+const nullableCoordinateSchema = z.preprocess(
+  (val) => {
+    if (val === '' || val === null) {
+      return null;
+    }
+    if (val === undefined) {
+      return undefined;
+    }
+    const parsed = Number(val);
+    return Number.isNaN(parsed) ? Number.NaN : parsed;
+  },
+  z
+    .number({ invalid_type_error: 'Koordinat lokasi harus berupa angka.' })
+    .nullable()
+    .optional(),
+);
+
 export const adminUpdateSettingsSchema = z
   .object({
     checkInStartTime: z.string().trim(),
@@ -232,9 +253,25 @@ export const adminUpdateSettingsSchema = z
     workEndTime: z.string().trim(),
     checkOutEndTime: z.string().trim(),
     saveEvidence: z.boolean(),
+    requireLocation: z.boolean().optional().default(false),
+    officeLatitude: nullableCoordinateSchema,
+    officeLongitude: nullableCoordinateSchema,
+    officeRadiusMeters: z.coerce
+      .number()
+      .int('Radius kantor harus berupa bilangan bulat (meter).')
+      .optional()
+      .default(DEFAULT_OFFICE_RADIUS_METERS),
   })
   .superRefine((data, ctx) => {
-    const issues = validateAttendanceRuleLogic(data);
+    const issues = [
+      ...validateAttendanceRuleLogic(data),
+      ...validateGeofenceRuleLogic({
+        requireLocation: data.requireLocation ?? false,
+        officeLatitude: data.officeLatitude ?? null,
+        officeLongitude: data.officeLongitude ?? null,
+        officeRadiusMeters: data.officeRadiusMeters,
+      }),
+    ];
     for (const issue of issues) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

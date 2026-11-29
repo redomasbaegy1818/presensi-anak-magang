@@ -75,6 +75,42 @@ function validateSettingsClient(
       'Batas akhir check-out tidak boleh lebih awal dari jam pulang kantor.';
   }
 
+  if (
+    !Number.isInteger(values.officeRadiusMeters) ||
+    values.officeRadiusMeters < 25 ||
+    values.officeRadiusMeters > 5000
+  ) {
+    errors.officeRadiusMeters =
+      'Radius kantor harus berupa bilangan bulat antara 25 hingga 5000 meter.';
+  }
+
+  const hasLat =
+    values.officeLatitude !== null && Number.isFinite(values.officeLatitude);
+  const hasLon =
+    values.officeLongitude !== null && Number.isFinite(values.officeLongitude);
+
+  if (hasLat !== hasLon) {
+    errors[hasLat ? 'officeLongitude' : 'officeLatitude'] =
+      'Koordinat latitude dan longitude kantor harus diisi berpasangan.';
+  }
+  if (
+    hasLat &&
+    (values.officeLatitude! < -90 || values.officeLatitude! > 90)
+  ) {
+    errors.officeLatitude = 'Latitude kantor harus berada di antara -90 hingga 90.';
+  }
+  if (
+    hasLon &&
+    (values.officeLongitude! < -180 || values.officeLongitude! > 180)
+  ) {
+    errors.officeLongitude =
+      'Longitude kantor harus berada di antara -180 hingga 180.';
+  }
+  if (values.requireLocation && (!hasLat || !hasLon)) {
+    errors.officeLatitude =
+      'Koordinat lokasi kantor wajib diisi saat validasi GPS diaktifkan.';
+  }
+
   return errors;
 }
 
@@ -86,11 +122,60 @@ export function AttendanceSettingsForm({
 }: AttendanceSettingsFormProps) {
   const [values, setValues] = useState<AttendanceSettingsData>(initialValues);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [locatingOffice, setLocatingOffice] = useState(false);
+  const [geoNotice, setGeoNotice] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     setValues(initialValues);
     setClientErrors({});
+    setGeoNotice(null);
   }, [initialValues]);
+
+  const handleUseCurrentLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setGeoNotice({
+        tone: 'error',
+        text: 'Browser Anda tidak mendukung fitur geolokasi GPS.',
+      });
+      return;
+    }
+
+    setLocatingOffice(true);
+    setGeoNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lon = Number(position.coords.longitude.toFixed(6));
+        setValues((prev) => ({
+          ...prev,
+          officeLatitude: lat,
+          officeLongitude: lon,
+        }));
+        setClientErrors((prev) => ({
+          ...prev,
+          officeLatitude: '',
+          officeLongitude: '',
+        }));
+        setGeoNotice({
+          tone: 'success',
+          text: `Koordinat perangkat berhasil diambil (${lat}, ${lon}, akurasi ~${Math.round(position.coords.accuracy)} m). Jangan lupa klik Simpan Pengaturan.`,
+        });
+        setLocatingOffice(false);
+      },
+      (err) => {
+        const message =
+          err.code === err.PERMISSION_DENIED
+            ? 'Izin lokasi ditolak browser. Aktifkan izin lokasi pada ikon gembok di bilah alamat browser.'
+            : 'Gagal membaca koordinat lokasi saat ini. Anda tetap dapat mengisi latitude dan longitude secara manual.';
+        setGeoNotice({ tone: 'error', text: message });
+        setLocatingOffice(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  };
 
   const effectiveLateDeadline = useMemo(() => {
     if (!HH_MM_REGEX.test(values.workStartTime)) return '—';
@@ -191,6 +276,141 @@ export function AttendanceSettingsForm({
         />
       </div>
 
+      <section className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]/50 p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+              Validasi Lokasi Kantor (GPS Geofencing)
+            </h3>
+            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+              Cegah presensi dari luar area kantor dengan mewajibkan titik GPS peserta berada dalam radius tertentu.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={locatingOffice}
+            onClick={handleUseCurrentLocation}
+          >
+            {locatingOffice ? 'Mengambil Lokasi...' : 'Gunakan Lokasi Saya Saat Ini'}
+          </Button>
+        </div>
+
+        <label className="flex items-start gap-2.5 text-sm text-[var(--color-text-primary)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={values.requireLocation}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setClientErrors((prev) => ({
+                ...prev,
+                officeLatitude: '',
+                officeLongitude: '',
+              }));
+              setValues((prev) => ({ ...prev, requireLocation: checked }));
+            }}
+            className="mt-1 size-4 accent-[var(--color-accent)]"
+          />
+          <span>
+            Wajibkan peserta berada di dalam radius area kantor saat presensi masuk dan pulang.
+          </span>
+        </label>
+
+        {geoNotice && (
+          <p
+            className={[
+              'text-xs rounded-[var(--radius-sm)] px-3 py-2 border',
+              geoNotice.tone === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800',
+            ].join(' ')}
+          >
+            {geoNotice.text}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Input
+            label="Latitude Kantor"
+            type="number"
+            step="any"
+            placeholder="-6.208800"
+            value={values.officeLatitude === null ? '' : String(values.officeLatitude)}
+            error={getFieldError('officeLatitude')}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setClientErrors((prev) => ({ ...prev, officeLatitude: '' }));
+              setValues((prev) => ({
+                ...prev,
+                officeLatitude: raw === '' ? null : Number(raw),
+              }));
+            }}
+            hint="Rentang valid: -90 sampai 90."
+          />
+
+          <Input
+            label="Longitude Kantor"
+            type="number"
+            step="any"
+            placeholder="106.845600"
+            value={values.officeLongitude === null ? '' : String(values.officeLongitude)}
+            error={getFieldError('officeLongitude')}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setClientErrors((prev) => ({ ...prev, officeLongitude: '' }));
+              setValues((prev) => ({
+                ...prev,
+                officeLongitude: raw === '' ? null : Number(raw),
+              }));
+            }}
+            hint="Rentang valid: -180 sampai 180."
+          />
+
+          <Input
+            label="Radius Area Kantor (Meter)"
+            type="number"
+            min={25}
+            max={5000}
+            step={5}
+            required
+            value={String(values.officeRadiusMeters)}
+            error={getFieldError('officeRadiusMeters')}
+            onChange={(e) => {
+              const parsed =
+                e.target.value === '' ? 150 : Math.trunc(Number(e.target.value));
+              setClientErrors((prev) => ({ ...prev, officeRadiusMeters: '' }));
+              setValues((prev) => ({
+                ...prev,
+                officeRadiusMeters: Number.isNaN(parsed) ? 150 : parsed,
+              }));
+            }}
+            hint="Disarankan 100 – 200 m untuk akurasi GPS browser."
+          />
+        </div>
+
+        {values.officeLatitude !== null &&
+          values.officeLongitude !== null &&
+          Number.isFinite(values.officeLatitude) &&
+          Number.isFinite(values.officeLongitude) && (
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Titik kantor terpasang:{' '}
+              <span className="font-mono text-[var(--color-text-primary)]">
+                {values.officeLatitude}, {values.officeLongitude}
+              </span>{' '}
+              ·{' '}
+              <a
+                href={`https://www.google.com/maps?q=${values.officeLatitude},${values.officeLongitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--color-accent-text)] hover:underline font-medium"
+              >
+                Periksa di Google Maps
+              </a>
+            </p>
+          )}
+      </section>
+
       <label className="flex items-start gap-2.5 text-sm text-[var(--color-text-primary)] cursor-pointer">
         <input
           type="checkbox"
@@ -221,6 +441,12 @@ export function AttendanceSettingsForm({
         · Batas check-out{' '}
         <strong className="text-[var(--color-text-primary)]">
           {values.checkOutEndTime || '—'} WIB
+        </strong>{' '}
+        · Validasi lokasi GPS{' '}
+        <strong className="text-[var(--color-text-primary)]">
+          {values.requireLocation
+            ? `Wajib (radius ${values.officeRadiusMeters} m)`
+            : 'Nonaktif'}
         </strong>
         .
       </div>

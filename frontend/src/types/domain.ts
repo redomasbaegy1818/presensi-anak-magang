@@ -53,6 +53,10 @@ export interface AdminOverviewResponse {
     lateToleranceMinutes: number;
     workEndTime: string;
     checkOutEndTime: string;
+    requireLocation: boolean;
+    officeLatitude: number | null;
+    officeLongitude: number | null;
+    officeRadiusMeters: number;
   };
   summary: {
     activeParticipants: number;
@@ -147,6 +151,12 @@ export interface AdminAttendanceDetailRecord {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInLatitude: number | null;
+  checkInLongitude: number | null;
+  checkInDistanceMeters: number | null;
+  checkOutLatitude: number | null;
+  checkOutLongitude: number | null;
+  checkOutDistanceMeters: number | null;
   status: AttendanceStatus;
   verificationStatus: VerificationStatus;
   isCorrected: boolean;
@@ -212,6 +222,10 @@ export interface AttendanceSettingsData {
   workEndTime: string;
   checkOutEndTime: string;
   saveEvidence: boolean;
+  requireLocation: boolean;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  officeRadiusMeters: number;
 }
 
 export interface AdminAttendanceSettingsDetail extends AttendanceSettingsData {
@@ -313,6 +327,10 @@ export interface TodayAttendanceSummary {
     lateToleranceMinutes: number;
     workEndTime: string;
     checkOutEndTime: string;
+    requireLocation: boolean;
+    officeLatitude: number | null;
+    officeLongitude: number | null;
+    officeRadiusMeters: number;
   };
   todayRecord: TodayAttendanceRecord | null;
   todayPermission: {
@@ -406,6 +424,12 @@ export interface ReportDetailRow {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInLatitude: number | null;
+  checkInLongitude: number | null;
+  checkInDistanceMeters: number | null;
+  checkOutLatitude: number | null;
+  checkOutLongitude: number | null;
+  checkOutDistanceMeters: number | null;
   status: AttendanceStatus;
   isCorrected: boolean;
 }

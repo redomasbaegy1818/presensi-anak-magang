@@ -6,9 +6,14 @@ import { prisma } from '../lib/prisma.js';
 import { createParticipantWithUser } from '../repositories/participantRepository.js';
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
 import {
+  assertAttendanceWithinOfficeLocation,
+  calculateDistanceMeters,
   evaluateCheckInStatusByRules,
   validateAttendanceRuleLogic,
+  validateGeofenceRuleLogic,
 } from '../services/attendanceRules.js';
+import { markParticipantAttendance } from '../services/attendanceService.js';
+import { AppError } from '../utils/appError.js';
 import { createSessionTokenPair, hashPassword } from '../utils/crypto.js';
 import { parseHhMmToMinutes } from '../utils/dateWib.js';
 
@@ -257,6 +262,187 @@ async function runTests() {
       'LATE',
     );
 
+    // 5. GPS geofencing validation + persistence tests
+    const invalidGeoPayloads = [
+      {
+        checkInStartTime: '07:00',
+        workStartTime: '09:00',
+        lateToleranceMinutes: 5,
+        workEndTime: '16:30',
+        checkOutEndTime: '20:00',
+        saveEvidence: false,
+        requireLocation: true,
+        officeLatitude: null,
+        officeLongitude: null,
+        officeRadiusMeters: 150,
+      },
+      {
+        checkInStartTime: '07:00',
+        workStartTime: '09:00',
+        lateToleranceMinutes: 5,
+        workEndTime: '16:30',
+        checkOutEndTime: '20:00',
+        saveEvidence: false,
+        requireLocation: true,
+        officeLatitude: -6.2088,
+        officeLongitude: null,
+        officeRadiusMeters: 150,
+      },
+      {
+        checkInStartTime: '07:00',
+        workStartTime: '09:00',
+        lateToleranceMinutes: 5,
+        workEndTime: '16:30',
+        checkOutEndTime: '20:00',
+        saveEvidence: false,
+        requireLocation: true,
+        officeLatitude: -6.2088,
+        officeLongitude: 106.8456,
+        officeRadiusMeters: 10,
+      },
+      {
+        checkInStartTime: '07:00',
+        workStartTime: '09:00',
+        lateToleranceMinutes: 5,
+        workEndTime: '16:30',
+        checkOutEndTime: '20:00',
+        saveEvidence: false,
+        requireLocation: true,
+        officeLatitude: 95,
+        officeLongitude: 106.8456,
+        officeRadiusMeters: 150,
+      },
+    ];
+
+    for (const payload of invalidGeoPayloads) {
+      assert.ok(validateGeofenceRuleLogic(payload).length > 0);
+      const badGeoRes = await fetch(`${baseUrl}/admin/settings`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookie,
+        },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(badGeoRes.status, 400);
+    }
+
+    const geoRes = await fetch(`${baseUrl}/admin/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: adminCookie,
+      },
+      body: JSON.stringify({
+        checkInStartTime: '07:00',
+        workStartTime: '09:00',
+        lateToleranceMinutes: 5,
+        workEndTime: '16:30',
+        checkOutEndTime: '20:00',
+        saveEvidence: false,
+        requireLocation: true,
+        officeLatitude: -6.2088,
+        officeLongitude: 106.8456,
+        officeRadiusMeters: 150,
+      }),
+    });
+    assert.equal(geoRes.status, 200);
+    const geoJson = (await geoRes.json()) as {
+      settings: {
+        requireLocation: boolean;
+        officeLatitude: number | null;
+        officeLongitude: number | null;
+        officeRadiusMeters: number;
+      };
+    };
+    assert.equal(geoJson.settings.requireLocation, true);
+    assert.equal(geoJson.settings.officeLatitude, -6.2088);
+    assert.equal(geoJson.settings.officeLongitude, 106.8456);
+    assert.equal(geoJson.settings.officeRadiusMeters, 150);
+
+    const todayGeoRes = await fetch(`${baseUrl}/participant/attendance/today`, {
+      headers: { Cookie: pCookie },
+    });
+    assert.equal(todayGeoRes.status, 200);
+    const todayGeoJson = (await todayGeoRes.json()) as {
+      rules: {
+        requireLocation: boolean;
+        officeLatitude: number | null;
+        officeLongitude: number | null;
+        officeRadiusMeters: number;
+      };
+    };
+    assert.equal(todayGeoJson.rules.requireLocation, true);
+    assert.equal(todayGeoJson.rules.officeLatitude, -6.2088);
+    assert.equal(todayGeoJson.rules.officeLongitude, 106.8456);
+    assert.equal(todayGeoJson.rules.officeRadiusMeters, 150);
+
+    const geoSetting = await getOrCreateAttendanceSetting();
+    assert.throws(
+      () => assertAttendanceWithinOfficeLocation(geoSetting, {}),
+      (err: unknown) =>
+        err instanceof AppError && err.code === 'LOCATION_REQUIRED',
+    );
+    assert.throws(
+      () =>
+        assertAttendanceWithinOfficeLocation(geoSetting, {
+          latitude: -6.215,
+          longitude: 106.8456,
+        }),
+      (err: unknown) =>
+        err instanceof AppError && err.code === 'OUTSIDE_OFFICE_LOCATION',
+    );
+    assert.equal(
+      assertAttendanceWithinOfficeLocation(geoSetting, {
+        latitude: -6.2088,
+        longitude: 106.8456,
+      }),
+      0,
+    );
+    assert.ok(
+      calculateDistanceMeters(-6.2088, 106.8456, -6.2093, 106.8456) < 100,
+    );
+
+    await prisma.faceTemplate.create({
+      data: {
+        participantId,
+        encryptedEmbedding: 'dummy',
+        encryptionIv: 'dummy',
+        encryptionAuthTag: 'dummy',
+        detectorName: 'dummy',
+        modelName: 'dummy',
+        embeddingDim: 512,
+      },
+    });
+    await assert.rejects(
+      () =>
+        markParticipantAttendance(
+          participantId!,
+          Buffer.from('dummy-jpeg'),
+          'image/jpeg',
+          'no-gps.jpg',
+          { now: new Date('2026-11-30T09:02:00+07:00') },
+        ),
+      (err: unknown) =>
+        err instanceof AppError && err.code === 'LOCATION_REQUIRED',
+    );
+    await assert.rejects(
+      () =>
+        markParticipantAttendance(
+          participantId!,
+          Buffer.from('dummy-jpeg'),
+          'image/jpeg',
+          'far-gps.jpg',
+          {
+            now: new Date('2026-11-30T09:02:00+07:00'),
+            latitude: -6.215,
+            longitude: 106.8456,
+          },
+        ),
+      (err: unknown) =>
+        err instanceof AppError && err.code === 'OUTSIDE_OFFICE_LOCATION',
+    );
+
     console.log('SEMUA TEST ADMIN ATTENDANCE SETTINGS LOLOS.');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -269,10 +455,15 @@ async function runTests() {
         workEndTime: originalSetting.workEndTime,
         checkOutEndTime: originalSetting.checkOutEndTime,
         saveEvidence: originalSetting.saveEvidence,
+        requireLocation: originalSetting.requireLocation,
+        officeLatitude: originalSetting.officeLatitude,
+        officeLongitude: originalSetting.officeLongitude,
+        officeRadiusMeters: originalSetting.officeRadiusMeters,
         updatedById: originalSetting.updatedById,
       },
     });
     if (participantId) {
+      await prisma.faceTemplate.deleteMany({ where: { participantId } });
       await prisma.participant.deleteMany({ where: { id: participantId } });
     }
     const uIds = [participantUserId, adminId].filter(

@@ -114,13 +114,21 @@ export async function handleMarkAttendance(
     throw AppError.badRequest('Gambar wajah wajib dikirimkan.', 'IMAGE_REQUIRED');
   }
 
-  const requestedType = (req.body as { type?: AttendanceActionType }).type;
+  const body = req.body as {
+    type?: AttendanceActionType;
+    latitude?: number;
+    longitude?: number;
+  };
   const result = await markParticipantAttendance(
     req.authUser.participant.id,
     req.file.buffer,
     req.file.mimetype,
     req.file.originalname,
-    { requestedType },
+    {
+      requestedType: body.type,
+      latitude: body.latitude,
+      longitude: body.longitude,
+    },
   );
 
   res.status(result.recorded ? 201 : 200).json(result);

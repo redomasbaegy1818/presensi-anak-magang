@@ -8,6 +8,10 @@ export const DEFAULT_ATTENDANCE_SETTING = {
   checkOutEndTime: '21:00',
   faceMatchThreshold: 0.5,
   saveEvidence: true,
+  requireLocation: false,
+  officeLatitude: null as number | null,
+  officeLongitude: null as number | null,
+  officeRadiusMeters: 150,
 };
 
 export async function getOrCreateAttendanceSetting() {
@@ -32,6 +36,10 @@ export async function getAttendanceSettingForAdmin() {
       workEndTime: true,
       checkOutEndTime: true,
       saveEvidence: true,
+      requireLocation: true,
+      officeLatitude: true,
+      officeLongitude: true,
+      officeRadiusMeters: true,
       updatedAt: true,
       updatedBy: {
         select: {
@@ -50,6 +58,10 @@ export interface UpdateAttendanceSettingInput {
   workEndTime: string;
   checkOutEndTime: string;
   saveEvidence: boolean;
+  requireLocation: boolean;
+  officeLatitude: number | null;
+  officeLongitude: number | null;
+  officeRadiusMeters: number;
   updatedById: string;
 }
 
@@ -66,6 +78,10 @@ export async function updateAttendanceSettingByAdmin(
       workEndTime: input.workEndTime,
       checkOutEndTime: input.checkOutEndTime,
       saveEvidence: input.saveEvidence,
+      requireLocation: input.requireLocation,
+      officeLatitude: input.officeLatitude,
+      officeLongitude: input.officeLongitude,
+      officeRadiusMeters: input.officeRadiusMeters,
       updatedById: input.updatedById,
     },
     select: {
@@ -75,6 +91,10 @@ export async function updateAttendanceSettingByAdmin(
       workEndTime: true,
       checkOutEndTime: true,
       saveEvidence: true,
+      requireLocation: true,
+      officeLatitude: true,
+      officeLongitude: true,
+      officeRadiusMeters: true,
       updatedAt: true,
       updatedBy: {
         select: {

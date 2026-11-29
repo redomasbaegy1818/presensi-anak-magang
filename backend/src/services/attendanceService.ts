@@ -17,6 +17,7 @@ import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository
 import { AppError } from '../utils/appError.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
 import {
+  assertAttendanceWithinOfficeLocation,
   assertCheckOutWithinRules,
   evaluateCheckInStatusByRules,
   toPublicAttendanceRules,
@@ -151,6 +152,8 @@ export async function markParticipantAttendance(
   options?: {
     requestedType?: AttendanceActionType;
     now?: Date;
+    latitude?: number;
+    longitude?: number;
   },
 ): Promise<AttendanceMarkResult> {
   const now = options?.now ?? new Date();
@@ -236,6 +239,11 @@ export async function markParticipantAttendance(
     assertCheckOutWithinRules(setting, wib.minutesOfDay);
   }
 
+  const distanceMeters = assertAttendanceWithinOfficeLocation(setting, {
+    latitude: options?.latitude,
+    longitude: options?.longitude,
+  });
+
   const verification = await verifyParticipantFaceInternal(
     participant.id,
     imageBuffer,
@@ -271,6 +279,9 @@ export async function markParticipantAttendance(
         status: checkInStatus,
         verificationStatus: 'VERIFIED',
         verificationScore: verification.similarityScore,
+        latitude: options?.latitude ?? null,
+        longitude: options?.longitude ?? null,
+        distanceMeters,
         evidence: savedEvidence,
       });
 
@@ -300,6 +311,9 @@ export async function markParticipantAttendance(
     const updated = await recordCheckOutAttendance({
       attendanceId: existing!.id,
       checkOutAt: now,
+      latitude: options?.latitude ?? null,
+      longitude: options?.longitude ?? null,
+      distanceMeters,
       evidence: savedEvidence,
     });
 

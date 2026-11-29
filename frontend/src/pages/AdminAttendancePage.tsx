@@ -556,6 +556,48 @@ export default function AdminAttendancePage() {
                   {formatVerificationStatus(detailRecord.verificationStatus)}
                 </dd>
               </div>
+              <div>
+                <dt className="text-xs text-[var(--color-text-muted)]">
+                  Lokasi GPS Masuk
+                </dt>
+                <dd className="mt-0.5 text-xs">
+                  {detailRecord.checkInDistanceMeters !== null ? (
+                    <span className="font-medium text-[var(--color-text-primary)]">
+                      {detailRecord.checkInDistanceMeters} m dari kantor
+                    </span>
+                  ) : (
+                    <span className="text-[var(--color-text-muted)]">Tidak tercatat</span>
+                  )}
+                  {detailRecord.checkInLatitude !== null &&
+                    detailRecord.checkInLongitude !== null && (
+                      <div className="text-[11px] font-mono text-[var(--color-text-muted)]">
+                        {detailRecord.checkInLatitude.toFixed(5)},{' '}
+                        {detailRecord.checkInLongitude.toFixed(5)}
+                      </div>
+                    )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[var(--color-text-muted)]">
+                  Lokasi GPS Pulang
+                </dt>
+                <dd className="mt-0.5 text-xs">
+                  {detailRecord.checkOutDistanceMeters !== null ? (
+                    <span className="font-medium text-[var(--color-text-primary)]">
+                      {detailRecord.checkOutDistanceMeters} m dari kantor
+                    </span>
+                  ) : (
+                    <span className="text-[var(--color-text-muted)]">Tidak tercatat</span>
+                  )}
+                  {detailRecord.checkOutLatitude !== null &&
+                    detailRecord.checkOutLongitude !== null && (
+                      <div className="text-[11px] font-mono text-[var(--color-text-muted)]">
+                        {detailRecord.checkOutLatitude.toFixed(5)},{' '}
+                        {detailRecord.checkOutLongitude.toFixed(5)}
+                      </div>
+                    )}
+                </dd>
+              </div>
             </dl>
 
             {detailRecord.evidences.length > 0 && (

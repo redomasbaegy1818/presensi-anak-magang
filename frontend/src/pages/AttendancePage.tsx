@@ -32,6 +32,7 @@ import {
   formatTanggalId,
   formatWaktuWib,
 } from '../utils/formatDate.ts';
+import { calculateDistanceMeters, formatDistanceMeters } from '../utils/location.ts';
 
 export default function AttendancePage() {
   usePageTitle('Presensi Harian');
@@ -62,6 +63,54 @@ export default function AttendancePage() {
   >('idle');
   const [statusTitle, setStatusTitle] = useState<string | undefined>(undefined);
   const [statusMessage, setStatusMessage] = useState<string | undefined>(undefined);
+  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
+    'idle',
+  );
+  const [coords, setCoords] = useState<{
+    latitude: number;
+    longitude: number;
+    accuracyMeters: number;
+  } | null>(null);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  const refreshLocation = useCallback(() => {
+    if (!('geolocation' in navigator)) {
+      setGeoState('error');
+      setGeoError('Browser Anda tidak mendukung akses lokasi GPS.');
+      return;
+    }
+
+    setGeoState('loading');
+    setGeoError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: Math.round(position.coords.accuracy),
+        });
+        setGeoState('ready');
+        setGeoError(null);
+      },
+      (err) => {
+        setGeoState('error');
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoError(
+            'Izin lokasi GPS ditolak browser. Aktifkan izin lokasi di pengaturan situs lalu tekan Perbarui Lokasi.',
+          );
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          setGeoError(
+            'Sinyal lokasi perangkat tidak tersedia. Pastikan GPS/Location Service perangkat aktif lalu coba lagi.',
+          );
+        } else {
+          setGeoError(
+            'Waktu pengambilan lokasi habis. Tekan Perbarui Lokasi untuk mencoba kembali.',
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+    );
+  }, []);
 
   const loadSummary = useCallback(async () => {
     setLoadingSummary(true);
@@ -96,6 +145,22 @@ export default function AttendancePage() {
   useEffect(() => {
     void loadSummary();
   }, [loadSummary]);
+
+  const requireLocation = Boolean(today?.rules.requireLocation);
+  const canAttemptAttendance = Boolean(
+    today &&
+      today.participantActive &&
+      today.withinInternshipPeriod &&
+      today.faceRegistered &&
+      today.todayPermission?.status !== 'APPROVED' &&
+      today.nextAction !== 'COMPLETED',
+  );
+
+  useEffect(() => {
+    if (requireLocation && canAttemptAttendance) {
+      refreshLocation();
+    }
+  }, [requireLocation, canAttemptAttendance, refreshLocation]);
 
   if (loadingSummary) {
     return (
@@ -301,8 +366,46 @@ export default function AttendancePage() {
     }
   };
 
+  const distanceMeters =
+    coords &&
+    today.rules.officeLatitude !== null &&
+    today.rules.officeLongitude !== null
+      ? Math.round(
+          calculateDistanceMeters(
+            coords.latitude,
+            coords.longitude,
+            today.rules.officeLatitude,
+            today.rules.officeLongitude,
+          ),
+        )
+      : null;
+  const isOutsideOffice = Boolean(
+    today.rules.requireLocation &&
+      distanceMeters !== null &&
+      distanceMeters > today.rules.officeRadiusMeters,
+  );
+
   const handleCaptureAndMark = async () => {
     if (today.nextAction === 'COMPLETED') return;
+
+    if (today.rules.requireLocation && !coords) {
+      setFlowState('failed');
+      setStatusTitle('Lokasi GPS Diperlukan');
+      setStatusMessage(
+        'Aktifkan izin lokasi GPS pada browser dan tekan "Perbarui Lokasi" sebelum mengambil foto presensi.',
+      );
+      refreshLocation();
+      return;
+    }
+
+    if (isOutsideOffice && distanceMeters !== null) {
+      setFlowState('failed');
+      setStatusTitle('Di Luar Area Kantor');
+      setStatusMessage(
+        `Lokasi Anda terdeteksi ${formatDistanceMeters(distanceMeters)} dari kantor (maksimal radius ${today.rules.officeRadiusMeters} m). Silakan presensi dari area kantor.`,
+      );
+      return;
+    }
 
     setFlowState('verifying');
     setStatusTitle('Memverifikasi dan mencatat presensi...');
@@ -310,7 +413,13 @@ export default function AttendancePage() {
 
     try {
       const frameBlob = await captureFrameBlob();
-      const result = await markAttendanceFrame(frameBlob, selectedType);
+      const result = await markAttendanceFrame(
+        frameBlob,
+        selectedType,
+        coords
+          ? { latitude: coords.latitude, longitude: coords.longitude }
+          : undefined,
+      );
 
       if (result.recorded && result.attendance) {
         stopCamera();
@@ -498,6 +607,62 @@ export default function AttendancePage() {
           </button>
         </div>
       </section>
+
+      {today.rules.requireLocation && (
+        <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                Lokasi GPS Kantor
+              </span>
+              {geoState === 'loading' && (
+                <Badge tone="neutral">Memeriksa lokasi...</Badge>
+              )}
+              {geoState === 'ready' && !isOutsideOffice && (
+                <Badge tone="success">Dalam Radius Kantor</Badge>
+              )}
+              {geoState === 'ready' && isOutsideOffice && (
+                <Badge tone="danger">Di Luar Radius Kantor</Badge>
+              )}
+              {geoState === 'error' && (
+                <Badge tone="warning">Lokasi Belum Aktif</Badge>
+              )}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={geoState === 'loading'}
+              onClick={refreshLocation}
+            >
+              {geoState === 'loading' ? 'Memperbarui...' : 'Perbarui Lokasi'}
+            </Button>
+          </div>
+
+          {geoState === 'ready' && distanceMeters !== null ? (
+            <p
+              className={[
+                'text-xs',
+                isOutsideOffice
+                  ? 'text-[var(--color-danger-text)] font-medium'
+                  : 'text-[var(--color-text-secondary)]',
+              ].join(' ')}
+            >
+              Jarak terdeteksi: <strong>{formatDistanceMeters(distanceMeters)}</strong>{' '}
+              dari titik kantor (batas maksimal{' '}
+              <strong>{today.rules.officeRadiusMeters} m</strong>
+              {coords ? `, akurasi GPS ~${coords.accuracyMeters} m` : ''}).
+            </p>
+          ) : geoError ? (
+            <p className="text-xs text-[var(--color-danger-text)]">{geoError}</p>
+          ) : (
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Presensi hanya dapat dilakukan dalam radius {today.rules.officeRadiusMeters}{' '}
+              meter dari titik kantor yang ditentukan admin.
+            </p>
+          )}
+        </section>
+      )}
 
       {checkInBlockedByExisting ? (
         <Alert
