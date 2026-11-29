@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { env } from '../config/env.js';
 import { findAttendanceReportSource } from '../repositories/attendanceRepository.js';
+import { findParticipantById } from '../repositories/participantRepository.js';
 import { AppError } from '../utils/appError.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
 import type { AdminReportQuery } from '../validation/adminSchemas.js';
@@ -1012,17 +1013,15 @@ async function generatePdfBuffer(
   });
 }
 
-export async function exportAdminAttendanceReport(
-  query: AdminReportQuery,
+async function buildExportFileResult(
+  report: AdminAttendanceReportResponse,
   format: ExportFormat,
+  safeBase: string,
 ): Promise<{
   buffer: Buffer;
   mimeType: string;
   filename: string;
 }> {
-  const report = await getAdminAttendanceReport(query);
-  const safeBase = `laporan-presensi-${report.filters.reportType}-${report.filters.startDate}_${report.filters.endDate}`;
-
   if (format === 'xlsx') {
     const buffer = await generateExcelBuffer(report);
     return {
@@ -1039,4 +1038,73 @@ export async function exportAdminAttendanceReport(
     mimeType: 'application/pdf',
     filename: `${safeBase}.pdf`,
   };
+}
+
+export async function exportAdminAttendanceReport(
+  query: AdminReportQuery,
+  format: ExportFormat,
+): Promise<{
+  buffer: Buffer;
+  mimeType: string;
+  filename: string;
+}> {
+  const report = await getAdminAttendanceReport(query);
+  const safeBase = `laporan-presensi-${report.filters.reportType}-${report.filters.startDate}_${report.filters.endDate}`;
+  return buildExportFileResult(report, format, safeBase);
+}
+
+export async function exportParticipantAttendanceReport(
+  participantId: string,
+  format: ExportFormat,
+  month?: string,
+): Promise<{
+  buffer: Buffer;
+  mimeType: string;
+  filename: string;
+}> {
+  const participant = await findParticipantById(participantId);
+  if (!participant) {
+    throw AppError.notFound('Profil peserta tidak ditemukan.');
+  }
+
+  let startDate: string;
+  let endDate: string;
+  let periodTag: string;
+
+  if (month) {
+    const [yStr, mStr] = month.split('-');
+    const year = Number(yStr);
+    const monthNum = Number(mStr);
+    const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+    startDate = `${yStr}-${mStr}-01`;
+    endDate = `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`;
+    periodTag = month;
+  } else {
+    startDate = toIsoDateStr(participant.internshipStartDate);
+    const rawEnd = toIsoDateStr(participant.internshipEndDate);
+    const todayStr = getWibDateTimeParts(new Date(), env.OFFICE_TIMEZONE).dateStr;
+    if (rawEnd < startDate) {
+      endDate = startDate;
+    } else if (todayStr >= startDate && todayStr < rawEnd) {
+      endDate = todayStr;
+    } else {
+      endDate = rawEnd;
+    }
+    periodTag = `${startDate}_${endDate}`;
+  }
+
+  const report = await getAdminAttendanceReport({
+    reportType: 'participant',
+    startDate,
+    endDate,
+    participantId: participant.id,
+    division: participant.division,
+    status: 'ALL',
+  });
+
+  const safeNim =
+    participant.nimNis.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40) ||
+    'peserta';
+  const safeBase = `laporan-presensi-${safeNim}-${periodTag}`;
+  return buildExportFileResult(report, format, safeBase);
 }

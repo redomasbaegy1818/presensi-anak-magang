@@ -1,6 +1,10 @@
 import type { Request, Response } from 'express';
 import { findParticipantByUserId } from '../repositories/participantRepository.js';
 import {
+  exportParticipantAttendanceReport,
+  type ExportFormat,
+} from '../services/adminReportService.js';
+import {
   getParticipantAttendanceHistory,
   getParticipantTodayAttendance,
   markParticipantAttendance,
@@ -149,6 +153,31 @@ export async function handleGetAttendanceHistory(
   );
 
   res.status(200).json({ records });
+}
+
+export async function handleExportParticipantReport(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.authUser?.participant) {
+    throw AppError.forbidden('Akun peserta tidak ditemukan.');
+  }
+
+  const { format, month } = req.query as {
+    format: ExportFormat;
+    month?: string;
+  };
+  const { buffer, mimeType, filename } = await exportParticipantAttendanceReport(
+    req.authUser.participant.id,
+    format,
+    month,
+  );
+
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.status(200).send(buffer);
 }
 
 export async function handleListParticipantPermissions(

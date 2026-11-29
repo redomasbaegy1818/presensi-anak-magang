@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   handleCreateParticipantPermission,
+  handleExportParticipantReport,
   handleGetAttendanceHistory,
   handleGetParticipantProfile,
   handleGetTodayAttendance,
@@ -17,6 +18,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   attendanceHistoryQuerySchema,
   attendanceMarkBodySchema,
+  participantReportExportQuerySchema,
 } from '../validation/attendanceSchemas.js';
 import { participantCreatePermissionSchema } from '../validation/permissionSchemas.js';
 
@@ -54,6 +56,11 @@ participantRouter.get(
   '/attendance/history',
   validateRequest({ query: attendanceHistoryQuerySchema }),
   asyncHandler(handleGetAttendanceHistory),
+);
+participantRouter.get(
+  '/attendance/report/export',
+  validateRequest({ query: participantReportExportQuerySchema }),
+  asyncHandler(handleExportParticipantReport),
 );
 
 participantRouter.get(

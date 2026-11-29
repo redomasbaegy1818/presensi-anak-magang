@@ -237,6 +237,56 @@ async function runTests() {
     assert.equal(pdfBytes.subarray(0, 5).toString('utf8'), '%PDF-');
     assert.ok(pdfBytes.length > 500);
 
+    // 8. Participant self-service report export (locked to authenticated participant)
+    const unauthSelfExport = await fetch(
+      `${baseUrl}/participant/attendance/report/export?format=pdf`,
+    );
+    assert.equal(unauthSelfExport.status, 401);
+
+    const adminAsSelfExport = await fetch(
+      `${baseUrl}/participant/attendance/report/export?format=pdf`,
+      { headers: { Cookie: adminCookie } },
+    );
+    assert.equal(adminAsSelfExport.status, 403);
+
+    const invalidMonthExport = await fetch(
+      `${baseUrl}/participant/attendance/report/export?format=pdf&month=2098-13`,
+      { headers: { Cookie: pCookie } },
+    );
+    assert.equal(invalidMonthExport.status, 400);
+
+    const pXlsxRes = await fetch(
+      `${baseUrl}/participant/attendance/report/export?format=xlsx&month=2098-06`,
+      { headers: { Cookie: pCookie } },
+    );
+    assert.equal(pXlsxRes.status, 200);
+    assert.equal(
+      pXlsxRes.headers.get('content-type')?.includes('spreadsheetml'),
+      true,
+    );
+    assert.ok(
+      (pXlsxRes.headers.get('content-disposition') ?? '').includes('2098-06.xlsx'),
+    );
+    const pXlsxBytes = Buffer.from(await pXlsxRes.arrayBuffer());
+    assert.equal(pXlsxBytes.subarray(0, 2).toString('utf8'), 'PK');
+
+    const pWb = new ExcelJS.Workbook();
+    await pWb.xlsx.load(pXlsxBytes as unknown as ArrayBuffer);
+    const pDetailSheet = pWb.getWorksheet('Detail Presensi');
+    assert.ok(pDetailSheet);
+    assert.equal(pDetailSheet.rowCount, 3); // header + 2 rows belonging strictly to p1
+
+    const pPdfRes = await fetch(
+      `${baseUrl}/participant/attendance/report/export?format=pdf`,
+      { headers: { Cookie: pCookie } },
+    );
+    assert.equal(pPdfRes.status, 200);
+    assert.equal(pPdfRes.headers.get('content-type'), 'application/pdf');
+    assert.equal(pPdfRes.headers.get('cache-control'), 'no-store');
+    const pPdfBytes = Buffer.from(await pPdfRes.arrayBuffer());
+    assert.equal(pPdfBytes.subarray(0, 5).toString('utf8'), '%PDF-');
+    assert.ok(pPdfBytes.length > 500);
+
     console.log('SEMUA TEST ADMIN REPORTS & EXPORT LOLOS.');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

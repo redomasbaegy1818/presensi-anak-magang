@@ -26,10 +26,21 @@ export const attendanceMarkBodySchema = z.object({
   ),
 });
 
+const monthFilterSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}$/, 'Format filter bulan harus YYYY-MM.')
+  .refine((val) => {
+    const [, monthStr] = val.split('-');
+    const monthNum = Number(monthStr);
+    return Number.isInteger(monthNum) && monthNum >= 1 && monthNum <= 12;
+  }, 'Bulan pada filter harus berada di antara 01 hingga 12.');
+
 export const attendanceHistoryQuerySchema = z.object({
-  month: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}$/, 'Format filter bulan harus YYYY-MM.')
-    .optional(),
+  month: monthFilterSchema.optional(),
+});
+
+export const participantReportExportQuerySchema = z.object({
+  format: z.enum(['xlsx', 'pdf']),
+  month: monthFilterSchema.optional(),
 });
