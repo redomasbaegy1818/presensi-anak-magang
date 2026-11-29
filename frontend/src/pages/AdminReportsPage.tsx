@@ -21,7 +21,7 @@ import {
   downloadAdminReportFile,
   getAdminReports,
 } from '../services/adminService.ts';
-import { ApiError } from '../services/apiClient.ts';
+import { ApiError, saveBlobAsFile } from '../services/apiClient.ts';
 import type {
   AdminAttendanceReportResponse,
   AttendanceStatus,
@@ -238,14 +238,7 @@ export default function AdminReportsPage() {
         },
         format,
       );
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      saveBlobAsFile(blob, filename);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();

@@ -115,3 +115,73 @@ export async function apiRequest<T>(
 
   return payload as T;
 }
+
+export async function downloadApiFile(
+  path: string,
+  fallbackFilename: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+      method: 'GET',
+      credentials: 'include',
+      signal: controller.signal,
+    });
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError(
+        408,
+        'REQUEST_TIMEOUT',
+        'Unduhan laporan melebihi batas waktu. Coba perkecil rentang tanggal atau ulangi lagi.',
+      );
+    }
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Tidak dapat terhubung ke server saat mengunduh file.',
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') ?? '';
+    const payload = contentType.includes('application/json')
+      ? await response.json().catch(() => null)
+      : null;
+    const errorCode =
+      payload && typeof payload.error === 'string'
+        ? payload.error
+        : 'EXPORT_FAILED';
+    const message =
+      payload && typeof payload.message === 'string'
+        ? payload.message
+        : 'Gagal mengunduh laporan kehadiran.';
+    throw new ApiError(response.status, errorCode, message);
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const blob = await response.blob();
+
+  return {
+    blob,
+    filename: match?.[1] ?? fallbackFilename,
+  };
+}
+
+export function saveBlobAsFile(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}

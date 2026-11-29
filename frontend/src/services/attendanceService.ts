@@ -4,9 +4,10 @@ import type {
   AttendanceRecordItem,
   CreatePermissionPayload,
   PermissionRequestItem,
+  ReportExportFormat,
   TodayAttendanceSummary,
 } from '../types/domain.ts';
-import { apiRequest } from './apiClient.ts';
+import { apiRequest, downloadApiFile } from './apiClient.ts';
 
 export function getTodayAttendance(): Promise<TodayAttendanceSummary> {
   return apiRequest<TodayAttendanceSummary>('/participant/attendance/today');
@@ -39,6 +40,21 @@ export function getParticipantAttendanceHistory(
   const query = month ? `?month=${encodeURIComponent(month)}` : '';
   return apiRequest<{ records: AttendanceRecordItem[] }>(
     `/participant/attendance/history${query}`,
+  );
+}
+
+export function downloadParticipantReportFile(
+  format: ReportExportFormat,
+  month?: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const qs = new URLSearchParams({ format });
+  if (month) {
+    qs.set('month', month);
+  }
+
+  return downloadApiFile(
+    `/participant/attendance/report/export?${qs.toString()}`,
+    `laporan-presensi-saya.${format}`,
   );
 }
 

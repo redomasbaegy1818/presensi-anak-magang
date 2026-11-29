@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Alert,
   Badge,
   Button,
   DataTable,
@@ -12,9 +13,15 @@ import {
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
-import { ApiError } from '../services/apiClient.ts';
-import { getParticipantAttendanceHistory } from '../services/attendanceService.ts';
-import type { AttendanceRecordItem } from '../types/domain.ts';
+import { ApiError, saveBlobAsFile } from '../services/apiClient.ts';
+import {
+  downloadParticipantReportFile,
+  getParticipantAttendanceHistory,
+} from '../services/attendanceService.ts';
+import type {
+  AttendanceRecordItem,
+  ReportExportFormat,
+} from '../types/domain.ts';
 import {
   formatAttendanceStatus,
   formatTanggalId,
@@ -81,6 +88,9 @@ export default function AttendanceHistoryPage() {
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] =
+    useState<ReportExportFormat | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -118,27 +128,95 @@ export default function AttendanceHistoryPage() {
     [rows, page, pageSize],
   );
 
+  const handleExport = async (format: ReportExportFormat) => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
+    setExportError(null);
+    try {
+      const { blob, filename } = await downloadParticipantReportFile(
+        format,
+        monthFilter || undefined,
+      );
+      saveBlobAsFile(blob, filename);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearAuthenticatedUser();
+        navigate('/masuk', {
+          replace: true,
+          state: { authNotice: 'unauthorized' },
+        });
+        return;
+      }
+      setExportError(
+        error instanceof ApiError
+          ? error.message
+          : 'Gagal mengunduh laporan kehadiran. Silakan coba lagi.',
+      );
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="max-w-xs w-full">
-          <Input
-            label="Filter Bulan"
-            type="month"
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-          />
+      <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 flex-1">
+          <div className="max-w-xs w-full">
+            <Input
+              label="Filter Bulan"
+              type="month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+            />
+          </div>
+          {monthFilter && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setMonthFilter('')}
+            >
+              Tampilkan Semua
+            </Button>
+          )}
         </div>
-        {monthFilter && (
+
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setMonthFilter('')}
+            disabled={loading || Boolean(exportingFormat)}
+            onClick={() => void handleExport('pdf')}
           >
-            Tampilkan Semua
+            {exportingFormat === 'pdf' ? 'Menyiapkan PDF...' : 'Unduh PDF'}
           </Button>
-        )}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={loading || Boolean(exportingFormat)}
+            onClick={() => void handleExport('xlsx')}
+          >
+            {exportingFormat === 'xlsx' ? 'Menyiapkan Excel...' : 'Unduh Excel'}
+          </Button>
+        </div>
       </section>
+
+      {exportError && (
+        <Alert
+          tone="danger"
+          title="Gagal mengunduh laporan"
+          action={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setExportError(null)}
+            >
+              Tutup
+            </Button>
+          }
+        >
+          {exportError}
+        </Alert>
+      )}
 
       {errorMessage ? (
         <ErrorState
