@@ -53,44 +53,15 @@ const COLUMNS: TableColumn<AttendanceRecordItem>[] = [
   },
   {
     key: 'location',
-    header: 'Lokasi & Catatan',
+    header: 'Lokasi',
     render: (row) => {
       if (row.isOutsideLocation) {
-        const parts: string[] = [];
-        if (row.checkInOutsideLocation) {
-          parts.push(
-            row.checkInDistanceMeters != null
-              ? `Masuk ${row.checkInDistanceMeters} m`
-              : 'Masuk di luar area',
-          );
-        }
-        if (row.checkOutOutsideLocation) {
-          parts.push(
-            row.checkOutDistanceMeters != null
-              ? `Pulang ${row.checkOutDistanceMeters} m`
-              : 'Pulang di luar area',
-          );
-        }
-        return (
-          <div className="space-y-0.5">
-            <Badge tone="warning">Di Luar Jangkauan</Badge>
-            <p className="text-[11px] text-[var(--color-warning-text)] tabular-nums">
-              {parts.join(' · ')} (di luar area kantor)
-            </p>
-          </div>
-        );
+        return <Badge tone="warning">Di Luar Jangkauan</Badge>;
       }
 
       const dist = row.checkInDistanceMeters ?? row.checkOutDistanceMeters;
       if (dist != null) {
-        return (
-          <div className="space-y-0.5">
-            <Badge tone="success">Dalam Area</Badge>
-            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-              {dist} m dari kantor
-            </p>
-          </div>
-        );
+        return <Badge tone="success">Dalam Area</Badge>;
       }
 
       return <span className="text-xs text-[var(--color-text-muted)]">—</span>;

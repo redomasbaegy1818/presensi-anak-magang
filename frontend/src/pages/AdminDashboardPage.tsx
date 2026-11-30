@@ -72,7 +72,7 @@ const RECENT_COLUMNS: TableColumn<AttendanceRecordItem>[] = [
     key: 'status',
     header: 'Status',
     render: (row) => (
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Badge
           tone={
             row.status === 'PRESENT'
@@ -84,6 +84,9 @@ const RECENT_COLUMNS: TableColumn<AttendanceRecordItem>[] = [
         >
           {formatAttendanceStatus(row.status)}
         </Badge>
+        {row.isOutsideLocation && (
+          <Badge tone="danger">Di Luar Lokasi</Badge>
+        )}
         {row.isCorrected && (
           <span className="text-xs text-[var(--color-text-muted)]">
             (Koreksi)
@@ -292,6 +295,14 @@ export default function AdminDashboardPage() {
             </p>
             <p className="text-xs text-[var(--color-text-muted)] mt-1 tabular-nums">
               {summary.presentToday} tepat waktu · {summary.checkedOutToday} sudah pulang
+              {(summary.outsideLocationToday ?? 0) > 0 && (
+                <>
+                  {' · '}
+                  <span className="text-[var(--color-danger-text)] font-medium">
+                    {summary.outsideLocationToday} di luar lokasi
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -382,6 +393,9 @@ export default function AdminDashboardPage() {
           columns={RECENT_COLUMNS}
           rows={overview.recentAttendance}
           getRowKey={(row) => row.id}
+          getRowClassName={(row) =>
+            row.isOutsideLocation ? 'data-table__row--alert' : undefined
+          }
           emptyTitle="Belum ada presensi hari ini"
           emptyDescription="Catatan peserta yang melakukan check-in atau check-out hari ini akan tampil di sini."
         />

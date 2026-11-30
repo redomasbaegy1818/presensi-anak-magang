@@ -14,6 +14,7 @@ export interface DataTableProps<T> {
   columns: TableColumn<T>[];
   rows: T[];
   getRowKey: (row: T) => string;
+  getRowClassName?: (row: T) => string | undefined;
   loading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -25,6 +26,7 @@ export function DataTable<T>({
   columns,
   rows,
   getRowKey,
+  getRowClassName,
   loading = false,
   emptyTitle = 'Belum ada data',
   emptyDescription = 'Data akan tampil di sini setelah tersedia.',
@@ -78,7 +80,7 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={getRowKey(row)}>
+            <tr key={getRowKey(row)} className={getRowClassName?.(row)}>
               {columns.map((col) =>
                 col.isRowHeader ? (
                   <th

@@ -143,14 +143,6 @@ export default function AttendanceResultPage() {
                 <Badge tone="warning">Di Luar Jangkauan</Badge>
               )}
             </dd>
-            {confirmation.isOutsideLocation && (
-              <p className="text-xs text-[var(--color-warning-text)] mt-1">
-                Catatan: Presensi berhasil tercatat dengan keterangan di luar jangkauan kantor
-                {confirmation.distanceMeters != null
-                  ? ` (${confirmation.distanceMeters} m dari kantor)`
-                  : ''}.
-              </p>
-            )}
           </div>
         </dl>
       </section>

@@ -142,6 +142,19 @@ dialog::backdrop {
   background-color: #f8fafc;
 }
 
+.data-table tbody tr.data-table__row--alert {
+  background-color: #fff1f2;
+}
+
+.data-table tbody tr.data-table__row--alert:hover {
+  background-color: #ffe4e6;
+}
+
+.data-table tbody tr.data-table__row--alert > th:first-child,
+.data-table tbody tr.data-table__row--alert > td:first-child {
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
 @container (width < 560px) {
   .data-table--stack,
   .data-table--stack thead,

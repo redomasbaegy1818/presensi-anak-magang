@@ -327,20 +327,9 @@ export default function AdminAttendancePage() {
               {formatAttendanceStatus(row.status)}
             </Badge>
             {row.isOutsideLocation && (
-              <Badge tone="warning">Di Luar Lokasi</Badge>
+              <Badge tone="danger">Di Luar Lokasi</Badge>
             )}
           </div>
-          {row.isOutsideLocation && (
-            <p className="text-[11px] text-[var(--color-warning-text)] tabular-nums">
-              {row.checkInOutsideLocation && row.checkInDistanceMeters !== null
-                ? `Masuk ${row.checkInDistanceMeters} m`
-                : null}
-              {row.checkInOutsideLocation && row.checkOutOutsideLocation ? ' · ' : null}
-              {row.checkOutOutsideLocation && row.checkOutDistanceMeters !== null
-                ? `Pulang ${row.checkOutDistanceMeters} m`
-                : null}
-            </p>
-          )}
           {row.isCorrected && (
             <p className="text-xs text-[var(--color-text-muted)]">
               Dikoreksi ({row.correctionCount}x)
@@ -488,6 +477,9 @@ export default function AdminAttendancePage() {
           rows={rows}
           loading={loading}
           getRowKey={(row) => row.id}
+          getRowClassName={(row) =>
+            row.isOutsideLocation ? 'data-table__row--alert' : undefined
+          }
           emptyTitle="Belum ada data presensi"
           emptyDescription="Catatan presensi masuk dan pulang peserta akan tampil di sini."
         />

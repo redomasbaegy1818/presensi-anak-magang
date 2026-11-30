@@ -66,6 +66,7 @@ export interface AdminOverviewResponse {
     excusedToday: number;
     notCheckedInToday: number;
     checkedOutToday: number;
+    outsideLocationToday?: number;
     pendingPermissions: number;
   };
   recentAttendance: AttendanceRecordItem[];

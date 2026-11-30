@@ -406,31 +406,11 @@ export default function AdminReportsPage() {
         header: 'Lokasi',
         render: (row) => {
           if (row.isOutsideLocation) {
-            return (
-              <div className="space-y-0.5">
-                <Badge tone="warning">Di Luar Lokasi</Badge>
-                <p className="text-[11px] text-[var(--color-warning-text)] tabular-nums">
-                  {row.checkInOutsideLocation && row.checkInDistanceMeters !== null
-                    ? `Masuk ${row.checkInDistanceMeters} m`
-                    : null}
-                  {row.checkInOutsideLocation && row.checkOutOutsideLocation ? ' · ' : null}
-                  {row.checkOutOutsideLocation && row.checkOutDistanceMeters !== null
-                    ? `Pulang ${row.checkOutDistanceMeters} m`
-                    : null}
-                </p>
-              </div>
-            );
+            return <Badge tone="danger">Di Luar Lokasi</Badge>;
           }
           const distance = row.checkInDistanceMeters ?? row.checkOutDistanceMeters;
           if (distance !== null) {
-            return (
-              <div className="space-y-0.5">
-                <Badge tone="success">Dalam Area</Badge>
-                <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                  {distance} m dari kantor
-                </p>
-              </div>
-            );
+            return <Badge tone="success">Dalam Area</Badge>;
           }
           return (
             <span className="text-xs text-[var(--color-text-muted)]">
@@ -755,6 +735,9 @@ export default function AdminReportsPage() {
               columns={detailColumns}
               rows={paginatedDetailRows}
               getRowKey={(row) => row.id}
+              getRowClassName={(row) =>
+                row.isOutsideLocation ? 'data-table__row--alert' : undefined
+              }
               emptyTitle="Tidak ada catatan presensi"
               emptyDescription="Filter yang dipilih tidak memiliki catatan presensi individual."
             />
