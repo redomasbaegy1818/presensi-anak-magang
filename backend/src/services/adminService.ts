@@ -15,6 +15,7 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
     excusedToday,
     activeAttendedToday,
     checkedOutToday,
+    outsideLocationToday,
     pendingPermissions,
     setting,
     recentRows,
@@ -43,6 +44,15 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
         checkOutAt: { not: null },
       },
     }),
+    prisma.attendance.count({
+      where: {
+        attendanceDate: todayDate,
+        OR: [
+          { checkInOutsideLocation: true },
+          { checkOutOutsideLocation: true },
+        ],
+      },
+    }),
     prisma.permissionRequest.count({
       where: { status: 'PENDING' },
     }),
@@ -57,6 +67,8 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
         attendanceDate: true,
         checkInAt: true,
         checkOutAt: true,
+        checkInOutsideLocation: true,
+        checkOutOutsideLocation: true,
         status: true,
         verificationStatus: true,
         isCorrected: true,
@@ -108,6 +120,7 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
       excusedToday,
       notCheckedInToday,
       checkedOutToday,
+      outsideLocationToday,
       pendingPermissions,
     },
     recentAttendance: recentRows.map((row) => ({
@@ -119,6 +132,10 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
       attendanceDate: row.attendanceDate.toISOString().slice(0, 10),
       checkInAt: row.checkInAt?.toISOString() ?? null,
       checkOutAt: row.checkOutAt?.toISOString() ?? null,
+      checkInOutsideLocation: row.checkInOutsideLocation,
+      checkOutOutsideLocation: row.checkOutOutsideLocation,
+      isOutsideLocation:
+        row.checkInOutsideLocation || row.checkOutOutsideLocation,
       status: row.status,
       verificationStatus: row.verificationStatus,
       isCorrected: row.isCorrected,

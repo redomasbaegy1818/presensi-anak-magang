@@ -131,6 +131,8 @@ async function runTests() {
       status: 'LATE',
       verificationStatus: 'VERIFIED',
       verificationScore: 0.82,
+      distanceMeters: 420,
+      outsideLocation: true,
     });
     attendanceIds.push(a1.id, a2.id);
 
@@ -141,8 +143,13 @@ async function runTests() {
     assert.equal(populated.summary.lateToday, 1);
     assert.equal(populated.summary.attendedToday, 2);
     assert.equal(populated.summary.checkedOutToday, 1);
+    assert.equal(populated.summary.outsideLocationToday, 1);
     assert(populated.summary.notCheckedInToday >= 1);
     assert.equal(populated.recentAttendance.length, 2);
+    assert.equal(
+      populated.recentAttendance.some((r) => r.isOutsideLocation),
+      true,
+    );
     const serialized = JSON.stringify(populated);
     assert(!serialized.includes('verificationScore'));
     assert(!serialized.includes('encryptedEmbedding'));
