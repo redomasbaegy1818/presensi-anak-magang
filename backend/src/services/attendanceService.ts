@@ -40,6 +40,11 @@ export interface PublicAttendanceSummaryItem {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInDistanceMeters: number | null;
+  checkInOutsideLocation: boolean;
+  checkOutDistanceMeters: number | null;
+  checkOutOutsideLocation: boolean;
+  isOutsideLocation: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
 }
@@ -75,6 +80,8 @@ export interface AttendanceMarkResult {
     recordedAt: string;
     checkInAt: string | null;
     checkOutAt: string | null;
+    distanceMeters: number | null;
+    isOutsideLocation: boolean;
     status: AttendanceStatus;
     confirmationMessage: string;
   };
@@ -126,6 +133,12 @@ export async function getParticipantTodayAttendance(
           attendanceDate: toDateOnlyString(existing.attendanceDate),
           checkInAt: existing.checkInAt?.toISOString() ?? null,
           checkOutAt: existing.checkOutAt?.toISOString() ?? null,
+          checkInDistanceMeters: existing.checkInDistanceMeters,
+          checkInOutsideLocation: existing.checkInOutsideLocation,
+          checkOutDistanceMeters: existing.checkOutDistanceMeters,
+          checkOutOutsideLocation: existing.checkOutOutsideLocation,
+          isOutsideLocation:
+            existing.checkInOutsideLocation || existing.checkOutOutsideLocation,
           status: existing.status,
           isCorrected: existing.isCorrected,
         }
@@ -303,6 +316,8 @@ export async function markParticipantAttendance(
           recordedAt: (created.checkInAt ?? now).toISOString(),
           checkInAt: created.checkInAt?.toISOString() ?? null,
           checkOutAt: created.checkOutAt?.toISOString() ?? null,
+          distanceMeters: locationCheck.distanceMeters,
+          isOutsideLocation: locationCheck.isOutsideLocation,
           status: created.status,
           confirmationMessage,
         },
@@ -332,6 +347,8 @@ export async function markParticipantAttendance(
         recordedAt: (updated.checkOutAt ?? now).toISOString(),
         checkInAt: updated.checkInAt?.toISOString() ?? null,
         checkOutAt: updated.checkOutAt?.toISOString() ?? null,
+        distanceMeters: locationCheck.distanceMeters,
+        isOutsideLocation: locationCheck.isOutsideLocation,
         status: updated.status,
         confirmationMessage,
       },
@@ -372,6 +389,12 @@ export async function getParticipantAttendanceHistory(
     attendanceDate: toDateOnlyString(row.attendanceDate),
     checkInAt: row.checkInAt?.toISOString() ?? null,
     checkOutAt: row.checkOutAt?.toISOString() ?? null,
+    checkInDistanceMeters: row.checkInDistanceMeters,
+    checkInOutsideLocation: row.checkInOutsideLocation,
+    checkOutDistanceMeters: row.checkOutDistanceMeters,
+    checkOutOutsideLocation: row.checkOutOutsideLocation,
+    isOutsideLocation:
+      row.checkInOutsideLocation || row.checkOutOutsideLocation,
     status: row.status,
     verificationStatus: row.verificationStatus,
     isCorrected: row.isCorrected,

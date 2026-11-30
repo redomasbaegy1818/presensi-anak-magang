@@ -12,7 +12,10 @@ import {
   validateAttendanceRuleLogic,
   validateGeofenceRuleLogic,
 } from '../services/attendanceRules.js';
-import { markParticipantAttendance } from '../services/attendanceService.js';
+import {
+  getParticipantAttendanceHistory,
+  markParticipantAttendance,
+} from '../services/attendanceService.js';
 import {
   getAdminAttendanceDetail,
   getAdminAttendanceList,
@@ -464,6 +467,12 @@ async function runTests() {
     });
     assert.equal(reportCheck.summary.outsideLocationCount, 1);
     assert.equal(reportCheck.detailRows[0]?.isOutsideLocation, true);
+    const participantHistCheck = await getParticipantAttendanceHistory(
+      participantId,
+      '2099-03',
+    );
+    assert.equal(participantHistCheck[0]?.isOutsideLocation, true);
+    assert.equal(participantHistCheck[0]?.checkInOutsideLocation, true);
     await prisma.attendance.delete({ where: { id: outsideAtt.id } });
 
     console.log('SEMUA TEST ADMIN ATTENDANCE SETTINGS LOLOS.');
