@@ -16,6 +16,7 @@ export interface RecordCheckInInput {
   latitude?: number | null;
   longitude?: number | null;
   distanceMeters?: number | null;
+  outsideLocation?: boolean;
   evidence?: {
     storageKey: string;
     mimeType: string;
@@ -43,9 +44,11 @@ export async function findParticipantAttendanceByDate(
       checkInLatitude: true,
       checkInLongitude: true,
       checkInDistanceMeters: true,
+      checkInOutsideLocation: true,
       checkOutLatitude: true,
       checkOutLongitude: true,
       checkOutDistanceMeters: true,
+      checkOutOutsideLocation: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -65,6 +68,7 @@ export async function createCheckInAttendance(input: RecordCheckInInput) {
       checkInLatitude: input.latitude ?? null,
       checkInLongitude: input.longitude ?? null,
       checkInDistanceMeters: input.distanceMeters ?? null,
+      checkInOutsideLocation: input.outsideLocation ?? false,
       evidences: input.evidence
         ? {
             create: {
@@ -84,9 +88,11 @@ export async function createCheckInAttendance(input: RecordCheckInInput) {
       checkInLatitude: true,
       checkInLongitude: true,
       checkInDistanceMeters: true,
+      checkInOutsideLocation: true,
       checkOutLatitude: true,
       checkOutLongitude: true,
       checkOutDistanceMeters: true,
+      checkOutOutsideLocation: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -100,6 +106,7 @@ export interface RecordCheckOutInput {
   latitude?: number | null;
   longitude?: number | null;
   distanceMeters?: number | null;
+  outsideLocation?: boolean;
   evidence?: {
     storageKey: string;
     mimeType: string;
@@ -116,12 +123,17 @@ export async function recordCheckOutAttendance(input: RecordCheckOutInput) {
         checkOutLatitude: input.latitude ?? null,
         checkOutLongitude: input.longitude ?? null,
         checkOutDistanceMeters: input.distanceMeters ?? null,
+        checkOutOutsideLocation: input.outsideLocation ?? false,
       },
       select: {
         id: true,
         attendanceDate: true,
         checkInAt: true,
         checkOutAt: true,
+        checkInDistanceMeters: true,
+        checkInOutsideLocation: true,
+        checkOutDistanceMeters: true,
+        checkOutOutsideLocation: true,
         status: true,
         verificationStatus: true,
         isCorrected: true,
@@ -186,9 +198,11 @@ export async function listParticipantAttendanceHistory(
       checkInLatitude: true,
       checkInLongitude: true,
       checkInDistanceMeters: true,
+      checkInOutsideLocation: true,
       checkOutLatitude: true,
       checkOutLongitude: true,
       checkOutDistanceMeters: true,
+      checkOutOutsideLocation: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -303,6 +317,10 @@ export async function listAttendancesForAdmin(
         attendanceDate: true,
         checkInAt: true,
         checkOutAt: true,
+        checkInDistanceMeters: true,
+        checkInOutsideLocation: true,
+        checkOutDistanceMeters: true,
+        checkOutOutsideLocation: true,
         status: true,
         verificationStatus: true,
         isCorrected: true,
@@ -356,9 +374,11 @@ export async function findAttendanceDetailForAdmin(id: string) {
       checkInLatitude: true,
       checkInLongitude: true,
       checkInDistanceMeters: true,
+      checkInOutsideLocation: true,
       checkOutLatitude: true,
       checkOutLongitude: true,
       checkOutDistanceMeters: true,
+      checkOutOutsideLocation: true,
       status: true,
       verificationStatus: true,
       isCorrected: true,
@@ -468,6 +488,10 @@ export async function findAttendanceReportSource(
           attendanceDate: true,
           checkInAt: true,
           checkOutAt: true,
+          checkInDistanceMeters: true,
+          checkInOutsideLocation: true,
+          checkOutDistanceMeters: true,
+          checkOutOutsideLocation: true,
           status: true,
           verificationStatus: true,
           isCorrected: true,

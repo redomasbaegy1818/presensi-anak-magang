@@ -130,12 +130,14 @@ model Attendance {
   status                 AttendanceStatus
   verificationStatus     VerificationStatus
   verificationScore      Float?
-  checkInLatitude        Float?
-  checkInLongitude       Float?
-  checkInDistanceMeters  Int?
-  checkOutLatitude       Float?
-  checkOutLongitude      Float?
-  checkOutDistanceMeters Int?
+  checkInLatitude         Float?
+  checkInLongitude        Float?
+  checkInDistanceMeters   Int?
+  checkInOutsideLocation  Boolean            @default(false)
+  checkOutLatitude        Float?
+  checkOutLongitude       Float?
+  checkOutDistanceMeters  Int?
+  checkOutOutsideLocation Boolean            @default(false)
   isCorrected            Boolean            @default(false)
   notes                  String?
   createdAt              DateTime           @default(now())

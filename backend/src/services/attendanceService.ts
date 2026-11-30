@@ -17,8 +17,8 @@ import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository
 import { AppError } from '../utils/appError.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
 import {
-  assertAttendanceWithinOfficeLocation,
   assertCheckOutWithinRules,
+  evaluateAttendanceOfficeLocation,
   evaluateCheckInStatusByRules,
   toPublicAttendanceRules,
   type PublicAttendanceRules,
@@ -239,7 +239,7 @@ export async function markParticipantAttendance(
     assertCheckOutWithinRules(setting, wib.minutesOfDay);
   }
 
-  const distanceMeters = assertAttendanceWithinOfficeLocation(setting, {
+  const locationCheck = evaluateAttendanceOfficeLocation(setting, {
     latitude: options?.latitude,
     longitude: options?.longitude,
   });
@@ -281,7 +281,8 @@ export async function markParticipantAttendance(
         verificationScore: verification.similarityScore,
         latitude: options?.latitude ?? null,
         longitude: options?.longitude ?? null,
-        distanceMeters,
+        distanceMeters: locationCheck.distanceMeters,
+        outsideLocation: locationCheck.isOutsideLocation,
         evidence: savedEvidence,
       });
 
@@ -313,7 +314,8 @@ export async function markParticipantAttendance(
       checkOutAt: now,
       latitude: options?.latitude ?? null,
       longitude: options?.longitude ?? null,
-      distanceMeters,
+      distanceMeters: locationCheck.distanceMeters,
+      outsideLocation: locationCheck.isOutsideLocation,
       evidence: savedEvidence,
     });
 

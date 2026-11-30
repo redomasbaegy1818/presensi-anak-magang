@@ -6,13 +6,19 @@ import { prisma } from '../lib/prisma.js';
 import { createParticipantWithUser } from '../repositories/participantRepository.js';
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
 import {
-  assertAttendanceWithinOfficeLocation,
   calculateDistanceMeters,
+  evaluateAttendanceOfficeLocation,
   evaluateCheckInStatusByRules,
   validateAttendanceRuleLogic,
   validateGeofenceRuleLogic,
 } from '../services/attendanceRules.js';
 import { markParticipantAttendance } from '../services/attendanceService.js';
+import {
+  getAdminAttendanceDetail,
+  getAdminAttendanceList,
+} from '../services/adminAttendanceService.js';
+import { getAdminAttendanceReport } from '../services/adminReportService.js';
+import { createCheckInAttendance } from '../repositories/attendanceRepository.js';
 import { AppError } from '../utils/appError.js';
 import { createSessionTokenPair, hashPassword } from '../utils/crypto.js';
 import { parseHhMmToMinutes } from '../utils/dateWib.js';
@@ -379,26 +385,23 @@ async function runTests() {
 
     const geoSetting = await getOrCreateAttendanceSetting();
     assert.throws(
-      () => assertAttendanceWithinOfficeLocation(geoSetting, {}),
+      () => evaluateAttendanceOfficeLocation(geoSetting, {}),
       (err: unknown) =>
         err instanceof AppError && err.code === 'LOCATION_REQUIRED',
     );
-    assert.throws(
-      () =>
-        assertAttendanceWithinOfficeLocation(geoSetting, {
-          latitude: -6.215,
-          longitude: 106.8456,
-        }),
-      (err: unknown) =>
-        err instanceof AppError && err.code === 'OUTSIDE_OFFICE_LOCATION',
-    );
-    assert.equal(
-      assertAttendanceWithinOfficeLocation(geoSetting, {
-        latitude: -6.2088,
-        longitude: 106.8456,
-      }),
-      0,
-    );
+    const farCheck = evaluateAttendanceOfficeLocation(geoSetting, {
+      latitude: -6.215,
+      longitude: 106.8456,
+    });
+    assert.equal(farCheck.isOutsideLocation, true);
+    assert.ok((farCheck.distanceMeters ?? 0) > 150);
+
+    const nearCheck = evaluateAttendanceOfficeLocation(geoSetting, {
+      latitude: -6.2088,
+      longitude: 106.8456,
+    });
+    assert.equal(nearCheck.distanceMeters, 0);
+    assert.equal(nearCheck.isOutsideLocation, false);
     assert.ok(
       calculateDistanceMeters(-6.2088, 106.8456, -6.2093, 106.8456) < 100,
     );
@@ -426,22 +429,42 @@ async function runTests() {
       (err: unknown) =>
         err instanceof AppError && err.code === 'LOCATION_REQUIRED',
     );
-    await assert.rejects(
-      () =>
-        markParticipantAttendance(
-          participantId!,
-          Buffer.from('dummy-jpeg'),
-          'image/jpeg',
-          'far-gps.jpg',
-          {
-            now: new Date('2026-11-30T09:02:00+07:00'),
-            latitude: -6.215,
-            longitude: 106.8456,
-          },
-        ),
-      (err: unknown) =>
-        err instanceof AppError && err.code === 'OUTSIDE_OFFICE_LOCATION',
-    );
+
+    const outsideAtt = await createCheckInAttendance({
+      participantId,
+      attendanceDate: new Date('2099-03-10T00:00:00.000Z'),
+      checkInAt: new Date('2099-03-10T02:02:00.000Z'),
+      status: 'LATE',
+      verificationStatus: 'VERIFIED',
+      verificationScore: 0.9,
+      latitude: -6.215,
+      longitude: 106.8456,
+      distanceMeters: farCheck.distanceMeters,
+      outsideLocation: farCheck.isOutsideLocation,
+    });
+    const listCheck = await getAdminAttendanceList({
+      participantId,
+      date: '2099-03-10',
+      status: 'ALL',
+      page: 1,
+      limit: 20,
+    });
+    assert.equal(listCheck.records[0]?.isOutsideLocation, true);
+    assert.equal(listCheck.records[0]?.checkInOutsideLocation, true);
+    const detailCheck = await getAdminAttendanceDetail(outsideAtt.id);
+    assert.equal(detailCheck.record.checkInOutsideLocation, true);
+    assert.equal(detailCheck.record.isOutsideLocation, true);
+    const reportCheck = await getAdminAttendanceReport({
+      reportType: 'daily',
+      startDate: '2099-03-10',
+      endDate: '2099-03-10',
+      participantId,
+      division: 'ALL',
+      status: 'ALL',
+    });
+    assert.equal(reportCheck.summary.outsideLocationCount, 1);
+    assert.equal(reportCheck.detailRows[0]?.isOutsideLocation, true);
+    await prisma.attendance.delete({ where: { id: outsideAtt.id } });
 
     console.log('SEMUA TEST ADMIN ATTENDANCE SETTINGS LOLOS.');
   } finally {

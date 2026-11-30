@@ -271,10 +271,15 @@ export function validateGeofenceRuleLogic(input: {
   return issues;
 }
 
-export function assertAttendanceWithinOfficeLocation(
+export interface AttendanceLocationEvaluation {
+  distanceMeters: number | null;
+  isOutsideLocation: boolean;
+}
+
+export function evaluateAttendanceOfficeLocation(
   config: GeofenceConfig,
   coords: { latitude?: number; longitude?: number },
-): number | null {
+): AttendanceLocationEvaluation {
   const hasUserCoords =
     typeof coords.latitude === 'number' &&
     Number.isFinite(coords.latitude) &&
@@ -289,16 +294,19 @@ export function assertAttendanceWithinOfficeLocation(
 
   if (!config.requireLocation) {
     if (hasUserCoords && hasOfficeCoords) {
-      return Math.round(
-        calculateDistanceMeters(
-          coords.latitude!,
-          coords.longitude!,
-          config.officeLatitude!,
-          config.officeLongitude!,
+      return {
+        distanceMeters: Math.round(
+          calculateDistanceMeters(
+            coords.latitude!,
+            coords.longitude!,
+            config.officeLatitude!,
+            config.officeLongitude!,
+          ),
         ),
-      );
+        isOutsideLocation: false,
+      };
     }
-    return null;
+    return { distanceMeters: null, isOutsideLocation: false };
   }
 
   if (!hasOfficeCoords) {
@@ -310,7 +318,7 @@ export function assertAttendanceWithinOfficeLocation(
 
   if (!hasUserCoords) {
     throw AppError.badRequest(
-      'Lokasi GPS wajib diaktifkan untuk melakukan presensi di area kantor.',
+      'Lokasi GPS wajib diaktifkan untuk melakukan presensi.',
       'LOCATION_REQUIRED',
     );
   }
@@ -324,12 +332,8 @@ export function assertAttendanceWithinOfficeLocation(
     ),
   );
 
-  if (distanceMeters > config.officeRadiusMeters) {
-    throw AppError.badRequest(
-      `Lokasi Anda berada ${distanceMeters} m dari titik kantor (maksimal radius ${config.officeRadiusMeters} m). Silakan lakukan presensi dari area kantor.`,
-      'OUTSIDE_OFFICE_LOCATION',
-    );
-  }
-
-  return distanceMeters;
+  return {
+    distanceMeters,
+    isOutsideLocation: distanceMeters > config.officeRadiusMeters,
+  };
 }

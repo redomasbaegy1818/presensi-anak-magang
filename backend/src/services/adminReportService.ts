@@ -34,6 +34,11 @@ export interface ReportDetailRow {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInDistanceMeters: number | null;
+  checkOutDistanceMeters: number | null;
+  checkInOutsideLocation: boolean;
+  checkOutOutsideLocation: boolean;
+  isOutsideLocation: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
 }
@@ -53,6 +58,7 @@ export interface AdminAttendanceReportResponse {
     presentCount: number;
     lateCount: number;
     absentCount: number;
+    outsideLocationCount: number;
     uniqueParticipants: number;
     attendancePercentage: number;
   };
@@ -253,6 +259,23 @@ function formatMonthLabel(monthKey: string): string {
   return `${monthName} ${yStr}`;
 }
 
+function formatLocationReportLabel(row: ReportDetailRow): string {
+  if (row.checkInOutsideLocation && row.checkOutOutsideLocation) {
+    return `Di Luar Lokasi (Masuk ${row.checkInDistanceMeters ?? '?'} m, Pulang ${row.checkOutDistanceMeters ?? '?'} m)`;
+  }
+  if (row.checkInOutsideLocation) {
+    return `Di Luar Lokasi (Masuk ${row.checkInDistanceMeters ?? '?'} m)`;
+  }
+  if (row.checkOutOutsideLocation) {
+    return `Di Luar Lokasi (Pulang ${row.checkOutDistanceMeters ?? '?'} m)`;
+  }
+  const dist = row.checkInDistanceMeters ?? row.checkOutDistanceMeters;
+  if (dist !== null) {
+    return `Dalam Area (${dist} m)`;
+  }
+  return 'Tidak Tercatat';
+}
+
 function formatStatusLabel(status: AttendanceStatus): string {
   switch (status) {
     case 'PRESENT':
@@ -345,6 +368,12 @@ export async function getAdminAttendanceReport(
     attendanceDate: toIsoDateStr(row.attendanceDate),
     checkInAt: row.checkInAt?.toISOString() ?? null,
     checkOutAt: row.checkOutAt?.toISOString() ?? null,
+    checkInDistanceMeters: row.checkInDistanceMeters,
+    checkOutDistanceMeters: row.checkOutDistanceMeters,
+    checkInOutsideLocation: row.checkInOutsideLocation,
+    checkOutOutsideLocation: row.checkOutOutsideLocation,
+    isOutsideLocation:
+      row.checkInOutsideLocation || row.checkOutOutsideLocation,
     status: row.status,
     isCorrected: row.isCorrected,
   }));
@@ -364,6 +393,9 @@ export async function getAdminAttendanceReport(
   const presentCount = detailRows.filter((r) => r.status === 'PRESENT').length;
   const lateCount = detailRows.filter((r) => r.status === 'LATE').length;
   const absentCount = detailRows.filter((r) => r.status === 'ABSENT').length;
+  const outsideLocationCount = detailRows.filter(
+    (r) => r.isOutsideLocation,
+  ).length;
   const totalAttendance = presentCount + lateCount;
   const totalRecords = detailRows.length;
 
@@ -552,6 +584,7 @@ export async function getAdminAttendanceReport(
       presentCount,
       lateCount,
       absentCount,
+      outsideLocationCount,
       uniqueParticipants: attendedParticipantIds.size,
       attendancePercentage: computePercentage(
         totalAttendance,
@@ -651,6 +684,7 @@ async function generateExcelBuffer(
   summarySheet.addRow(['Hadir Tepat Waktu', report.summary.presentCount]);
   summarySheet.addRow(['Terlambat', report.summary.lateCount]);
   summarySheet.addRow(['Tidak Hadir', report.summary.absentCount]);
+  summarySheet.addRow(['Presensi Di Luar Lokasi', report.summary.outsideLocationCount]);
   summarySheet.addRow(['Total Catatan Presensi', report.summary.totalRecords]);
   summarySheet.addRow(['Persentase Kehadiran (%)', `${report.summary.attendancePercentage}%`]);
   summarySheet.addRow([]);
@@ -718,6 +752,7 @@ async function generateExcelBuffer(
     'Jam Masuk (WIB)',
     'Jam Pulang (WIB)',
     'Status',
+    'Lokasi',
     'Koreksi Admin',
   ]);
   detailHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -740,6 +775,7 @@ async function generateExcelBuffer(
       '—',
       '—',
       '—',
+      '—',
     ]);
   } else {
     report.detailRows.forEach((row, index) => {
@@ -752,6 +788,7 @@ async function generateExcelBuffer(
         formatWibTime(row.checkInAt),
         formatWibTime(row.checkOutAt),
         formatStatusLabel(row.status),
+        formatLocationReportLabel(row),
         row.isCorrected ? 'Ya' : 'Tidak',
       ]);
     });
@@ -766,6 +803,7 @@ async function generateExcelBuffer(
     { width: 16 },
     { width: 16 },
     { width: 15 },
+    { width: 26 },
     { width: 15 },
   ];
 
@@ -914,7 +952,7 @@ async function generatePdfBuffer(
 
     doc.moveDown(0.75);
 
-    const summaryText = `Total Kehadiran: ${report.summary.totalAttendance}   |   Hadir Tepat Waktu: ${report.summary.presentCount}   |   Terlambat: ${report.summary.lateCount}   |   Tidak Hadir: ${report.summary.absentCount}   |   Persentase Kehadiran: ${report.summary.attendancePercentage}%`;
+    const summaryText = `Total Kehadiran: ${report.summary.totalAttendance}  |  Hadir: ${report.summary.presentCount}  |  Terlambat: ${report.summary.lateCount}  |  Tidak Hadir: ${report.summary.absentCount}  |  Di Luar Lokasi: ${report.summary.outsideLocationCount}  |  Kehadiran: ${report.summary.attendancePercentage}%`;
     doc
       .font('Helvetica-Bold')
       .fontSize(9.5)
@@ -979,14 +1017,15 @@ async function generatePdfBuffer(
     doc.moveDown(0.35);
 
     const detailColumns: PdfColumnDef[] = [
-      { header: 'No', width: 32, align: 'right' },
-      { header: 'Tanggal', width: 88 },
-      { header: 'Nama Peserta', width: 175 },
-      { header: 'NIM/NIS', width: 95 },
-      { header: 'Divisi', width: 120 },
-      { header: 'Masuk', width: 72 },
-      { header: 'Pulang', width: 72 },
-      { header: 'Status', width: 116 },
+      { header: 'No', width: 28, align: 'right' },
+      { header: 'Tanggal', width: 76 },
+      { header: 'Nama Peserta', width: 145 },
+      { header: 'NIM/NIS', width: 85 },
+      { header: 'Divisi', width: 102 },
+      { header: 'Masuk', width: 58 },
+      { header: 'Pulang', width: 58 },
+      { header: 'Lokasi', width: 118 },
+      { header: 'Status', width: 100 },
     ];
 
     const detailTableRows = report.detailRows.map((row, idx) => [
@@ -997,6 +1036,7 @@ async function generatePdfBuffer(
       row.division,
       formatWibTime(row.checkInAt),
       formatWibTime(row.checkOutAt),
+      formatLocationReportLabel(row),
       row.isCorrected
         ? `${formatStatusLabel(row.status)} (Koreksi)`
         : formatStatusLabel(row.status),

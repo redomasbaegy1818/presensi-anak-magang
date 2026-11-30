@@ -108,6 +108,10 @@ async function runTests() {
       status: 'LATE',
       verificationStatus: 'VERIFIED',
       verificationScore: 0.9,
+      latitude: -6.215,
+      longitude: 106.8456,
+      distanceMeters: 480,
+      outsideLocation: true,
     });
     createdAttendanceIds.push(a2.id);
 
@@ -193,11 +197,23 @@ async function runTests() {
       );
       assert.equal(res.status, 200);
       const data = (await res.json()) as {
-        summary: { lateCount: number; totalRecords: number };
-        detailRows: Array<{ nimNis: string; status: string }>;
+        summary: {
+          lateCount: number;
+          totalRecords: number;
+          outsideLocationCount: number;
+        };
+        detailRows: Array<{
+          nimNis: string;
+          status: string;
+          isOutsideLocation: boolean;
+          checkInDistanceMeters: number | null;
+        }>;
       };
       assert.equal(data.summary.lateCount, 1);
+      assert.equal(data.summary.outsideLocationCount, 1);
       assert.equal(data.detailRows.length >= 1, true);
+      assert.equal(data.detailRows[0]?.isOutsideLocation, true);
+      assert.equal(data.detailRows[0]?.checkInDistanceMeters, 480);
       assert.equal(
         data.detailRows.every((r) => r.status === 'LATE'),
         true,
@@ -224,6 +240,10 @@ async function runTests() {
     const detailSheet = wb.getWorksheet('Detail Presensi');
     assert.ok(detailSheet);
     assert.equal(detailSheet.rowCount, 3); // header + 2 rows for p1
+    assert.equal(
+      String(detailSheet.getRow(3).getCell(9).value ?? ''),
+      'Di Luar Lokasi (Masuk 480 m)',
+    );
 
     // 7. PDF export (.pdf)
     const pdfRes = await fetch(
