@@ -313,18 +313,34 @@ export default function AdminAttendancePage() {
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <div className="space-y-0.5">
-          <Badge
-            tone={
-              row.status === 'PRESENT'
-                ? 'success'
-                : row.status === 'LATE'
-                  ? 'warning'
-                  : 'danger'
-            }
-          >
-            {formatAttendanceStatus(row.status)}
-          </Badge>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge
+              tone={
+                row.status === 'PRESENT'
+                  ? 'success'
+                  : row.status === 'LATE'
+                    ? 'warning'
+                    : 'danger'
+              }
+            >
+              {formatAttendanceStatus(row.status)}
+            </Badge>
+            {row.isOutsideLocation && (
+              <Badge tone="warning">Di Luar Lokasi</Badge>
+            )}
+          </div>
+          {row.isOutsideLocation && (
+            <p className="text-[11px] text-[var(--color-warning-text)] tabular-nums">
+              {row.checkInOutsideLocation && row.checkInDistanceMeters !== null
+                ? `Masuk ${row.checkInDistanceMeters} m`
+                : null}
+              {row.checkInOutsideLocation && row.checkOutOutsideLocation ? ' · ' : null}
+              {row.checkOutOutsideLocation && row.checkOutDistanceMeters !== null
+                ? `Pulang ${row.checkOutDistanceMeters} m`
+                : null}
+            </p>
+          )}
           {row.isCorrected && (
             <p className="text-xs text-[var(--color-text-muted)]">
               Dikoreksi ({row.correctionCount}x)
@@ -560,11 +576,20 @@ export default function AdminAttendancePage() {
                 <dt className="text-xs text-[var(--color-text-muted)]">
                   Lokasi GPS Masuk
                 </dt>
-                <dd className="mt-0.5 text-xs">
+                <dd className="mt-0.5 text-xs space-y-1">
                   {detailRecord.checkInDistanceMeters !== null ? (
-                    <span className="font-medium text-[var(--color-text-primary)]">
-                      {detailRecord.checkInDistanceMeters} m dari kantor
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        tone={detailRecord.checkInOutsideLocation ? 'warning' : 'success'}
+                      >
+                        {detailRecord.checkInOutsideLocation
+                          ? 'Di Luar Lokasi'
+                          : 'Dalam Area'}
+                      </Badge>
+                      <span className="font-medium text-[var(--color-text-primary)]">
+                        {detailRecord.checkInDistanceMeters} m dari kantor
+                      </span>
+                    </div>
                   ) : (
                     <span className="text-[var(--color-text-muted)]">Tidak tercatat</span>
                   )}
@@ -581,11 +606,20 @@ export default function AdminAttendancePage() {
                 <dt className="text-xs text-[var(--color-text-muted)]">
                   Lokasi GPS Pulang
                 </dt>
-                <dd className="mt-0.5 text-xs">
+                <dd className="mt-0.5 text-xs space-y-1">
                   {detailRecord.checkOutDistanceMeters !== null ? (
-                    <span className="font-medium text-[var(--color-text-primary)]">
-                      {detailRecord.checkOutDistanceMeters} m dari kantor
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        tone={detailRecord.checkOutOutsideLocation ? 'warning' : 'success'}
+                      >
+                        {detailRecord.checkOutOutsideLocation
+                          ? 'Di Luar Lokasi'
+                          : 'Dalam Area'}
+                      </Badge>
+                      <span className="font-medium text-[var(--color-text-primary)]">
+                        {detailRecord.checkOutDistanceMeters} m dari kantor
+                      </span>
+                    </div>
                   ) : (
                     <span className="text-[var(--color-text-muted)]">Tidak tercatat</span>
                   )}

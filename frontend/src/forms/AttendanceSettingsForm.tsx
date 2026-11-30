@@ -283,7 +283,7 @@ export function AttendanceSettingsForm({
               Validasi Lokasi Kantor (GPS Geofencing)
             </h3>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-              Cegah presensi dari luar area kantor dengan mewajibkan titik GPS peserta berada dalam radius tertentu.
+              Pantau dan tandai presensi yang dilakukan di luar radius area kantor pada laporan admin (peserta tetap dapat menyelesaikan presensi).
             </p>
           </div>
           <Button
@@ -313,7 +313,7 @@ export function AttendanceSettingsForm({
             className="mt-1 size-4 accent-[var(--color-accent)]"
           />
           <span>
-            Wajibkan peserta berada di dalam radius area kantor saat presensi masuk dan pulang.
+            Aktifkan pencatatan &amp; deteksi lokasi GPS peserta saat presensi masuk dan pulang.
           </span>
         </label>
 
@@ -442,10 +442,10 @@ export function AttendanceSettingsForm({
         <strong className="text-[var(--color-text-primary)]">
           {values.checkOutEndTime || '—'} WIB
         </strong>{' '}
-        · Validasi lokasi GPS{' '}
+        · Deteksi lokasi GPS{' '}
         <strong className="text-[var(--color-text-primary)]">
           {values.requireLocation
-            ? `Wajib (radius ${values.officeRadiusMeters} m)`
+            ? `Aktif (radius ${values.officeRadiusMeters} m)`
             : 'Nonaktif'}
         </strong>
         .

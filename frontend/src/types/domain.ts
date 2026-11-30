@@ -114,6 +114,11 @@ export interface AdminAttendanceListItem extends AttendanceRecordItem {
   correctionCount: number;
   hasCheckInEvidence: boolean;
   hasCheckOutEvidence: boolean;
+  checkInDistanceMeters: number | null;
+  checkInOutsideLocation: boolean;
+  checkOutDistanceMeters: number | null;
+  checkOutOutsideLocation: boolean;
+  isOutsideLocation: boolean;
 }
 
 export interface AdminAttendanceListResponse {
@@ -154,9 +159,12 @@ export interface AdminAttendanceDetailRecord {
   checkInLatitude: number | null;
   checkInLongitude: number | null;
   checkInDistanceMeters: number | null;
+  checkInOutsideLocation: boolean;
   checkOutLatitude: number | null;
   checkOutLongitude: number | null;
   checkOutDistanceMeters: number | null;
+  checkOutOutsideLocation: boolean;
+  isOutsideLocation: boolean;
   status: AttendanceStatus;
   verificationStatus: VerificationStatus;
   isCorrected: boolean;
@@ -424,12 +432,11 @@ export interface ReportDetailRow {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
-  checkInLatitude: number | null;
-  checkInLongitude: number | null;
   checkInDistanceMeters: number | null;
-  checkOutLatitude: number | null;
-  checkOutLongitude: number | null;
   checkOutDistanceMeters: number | null;
+  checkInOutsideLocation: boolean;
+  checkOutOutsideLocation: boolean;
+  isOutsideLocation: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
 }
@@ -449,6 +456,7 @@ export interface AdminAttendanceReportResponse {
     presentCount: number;
     lateCount: number;
     absentCount: number;
+    outsideLocationCount: number;
     uniqueParticipants: number;
     attendancePercentage: number;
   };

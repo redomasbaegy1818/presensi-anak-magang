@@ -402,6 +402,44 @@ export default function AdminReportsPage() {
         ),
       },
       {
+        key: 'location',
+        header: 'Lokasi',
+        render: (row) => {
+          if (row.isOutsideLocation) {
+            return (
+              <div className="space-y-0.5">
+                <Badge tone="warning">Di Luar Lokasi</Badge>
+                <p className="text-[11px] text-[var(--color-warning-text)] tabular-nums">
+                  {row.checkInOutsideLocation && row.checkInDistanceMeters !== null
+                    ? `Masuk ${row.checkInDistanceMeters} m`
+                    : null}
+                  {row.checkInOutsideLocation && row.checkOutOutsideLocation ? ' · ' : null}
+                  {row.checkOutOutsideLocation && row.checkOutDistanceMeters !== null
+                    ? `Pulang ${row.checkOutDistanceMeters} m`
+                    : null}
+                </p>
+              </div>
+            );
+          }
+          const distance = row.checkInDistanceMeters ?? row.checkOutDistanceMeters;
+          if (distance !== null) {
+            return (
+              <div className="space-y-0.5">
+                <Badge tone="success">Dalam Area</Badge>
+                <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                  {distance} m dari kantor
+                </p>
+              </div>
+            );
+          }
+          return (
+            <span className="text-xs text-[var(--color-text-muted)]">
+              Tidak tercatat
+            </span>
+          );
+        },
+      },
+      {
         key: 'status',
         header: 'Status',
         render: (row) => (
@@ -619,6 +657,9 @@ export default function AdminReportsPage() {
                 </p>
                 <p className="text-xs text-[var(--color-text-secondary)]">
                   Dari {report.summary.totalRecords} catatan
+                  {report.summary.outsideLocationCount > 0
+                    ? ` · ${report.summary.outsideLocationCount} di luar lokasi`
+                    : ''}
                 </p>
               </div>
               <div className="pt-2 sm:pt-0 sm:pl-4">

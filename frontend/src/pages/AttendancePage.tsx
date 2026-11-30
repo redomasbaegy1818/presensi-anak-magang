@@ -398,15 +398,6 @@ export default function AttendancePage() {
       return;
     }
 
-    if (isOutsideOffice && distanceMeters !== null) {
-      setFlowState('failed');
-      setStatusTitle('Di Luar Area Kantor');
-      setStatusMessage(
-        `Lokasi Anda terdeteksi ${formatDistanceMeters(distanceMeters)} dari kantor (maksimal radius ${today.rules.officeRadiusMeters} m). Silakan presensi dari area kantor.`,
-      );
-      return;
-    }
-
     setFlowState('verifying');
     setStatusTitle('Memverifikasi dan mencatat presensi...');
     setStatusMessage('Tahan posisi sejenak, sistem sedang memproses presensi Anda.');
@@ -622,7 +613,7 @@ export default function AttendancePage() {
                 <Badge tone="success">Dalam Radius Kantor</Badge>
               )}
               {geoState === 'ready' && isOutsideOffice && (
-                <Badge tone="danger">Di Luar Radius Kantor</Badge>
+                <Badge tone="warning">Di Luar Radius Kantor</Badge>
               )}
               {geoState === 'error' && (
                 <Badge tone="warning">Lokasi Belum Aktif</Badge>
@@ -644,21 +635,24 @@ export default function AttendancePage() {
               className={[
                 'text-xs',
                 isOutsideOffice
-                  ? 'text-[var(--color-danger-text)] font-medium'
+                  ? 'text-[var(--color-warning-text)] font-medium'
                   : 'text-[var(--color-text-secondary)]',
               ].join(' ')}
             >
               Jarak terdeteksi: <strong>{formatDistanceMeters(distanceMeters)}</strong>{' '}
-              dari titik kantor (batas maksimal{' '}
+              dari titik kantor (batas area{' '}
               <strong>{today.rules.officeRadiusMeters} m</strong>
               {coords ? `, akurasi GPS ~${coords.accuracyMeters} m` : ''}).
+              {isOutsideOffice
+                ? ' Anda tetap dapat melakukan presensi, namun akan tercatat di luar lokasi pada laporan admin.'
+                : ''}
             </p>
           ) : geoError ? (
             <p className="text-xs text-[var(--color-danger-text)]">{geoError}</p>
           ) : (
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Presensi hanya dapat dilakukan dalam radius {today.rules.officeRadiusMeters}{' '}
-              meter dari titik kantor yang ditentukan admin.
+              Sistem mencatat lokasi GPS Anda saat presensi (radius area kantor{' '}
+              {today.rules.officeRadiusMeters} meter). Presensi di luar area tetap diproses namun ditandai di laporan admin.
             </p>
           )}
         </section>
