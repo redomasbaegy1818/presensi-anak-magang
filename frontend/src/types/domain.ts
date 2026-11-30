@@ -217,6 +217,11 @@ export interface AttendanceRecordItem {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInDistanceMeters?: number | null;
+  checkInOutsideLocation?: boolean;
+  checkOutDistanceMeters?: number | null;
+  checkOutOutsideLocation?: boolean;
+  isOutsideLocation?: boolean;
   status: AttendanceStatus;
   verificationStatus: VerificationStatus;
   isCorrected: boolean;
@@ -319,6 +324,11 @@ export interface TodayAttendanceRecord {
   attendanceDate: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  checkInDistanceMeters?: number | null;
+  checkInOutsideLocation?: boolean;
+  checkOutDistanceMeters?: number | null;
+  checkOutOutsideLocation?: boolean;
+  isOutsideLocation?: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
 }
@@ -395,6 +405,8 @@ export interface AttendanceConfirmationData {
   recordedAt: string;
   checkInAt: string | null;
   checkOutAt: string | null;
+  distanceMeters?: number | null;
+  isOutsideLocation?: boolean;
   status: AttendanceStatus;
   confirmationMessage: string;
 }

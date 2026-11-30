@@ -50,6 +50,12 @@ export default function AttendanceResultPage() {
           recordedAt,
           checkInAt: rec.checkInAt,
           checkOutAt: rec.checkOutAt,
+          distanceMeters: isCheckOut
+            ? rec.checkOutDistanceMeters
+            : rec.checkInDistanceMeters,
+          isOutsideLocation: isCheckOut
+            ? rec.checkOutOutsideLocation
+            : rec.checkInOutsideLocation,
           status: rec.status,
           confirmationMessage: isCheckOut
             ? 'Presensi pulang Anda telah tercatat.'
@@ -129,11 +135,22 @@ export default function AttendanceResultPage() {
           </div>
           <div>
             <dt className="text-xs text-[var(--color-text-muted)]">Status Kehadiran</dt>
-            <dd className="mt-0.5">
+            <dd className="mt-0.5 flex flex-wrap items-center gap-1.5">
               <Badge tone={confirmation.status === 'PRESENT' ? 'success' : 'warning'}>
                 {formatAttendanceStatus(confirmation.status)}
               </Badge>
+              {confirmation.isOutsideLocation && (
+                <Badge tone="warning">Di Luar Jangkauan</Badge>
+              )}
             </dd>
+            {confirmation.isOutsideLocation && (
+              <p className="text-xs text-[var(--color-warning-text)] mt-1">
+                Catatan: Presensi berhasil tercatat dengan keterangan di luar jangkauan kantor
+                {confirmation.distanceMeters != null
+                  ? ` (${confirmation.distanceMeters} m dari kantor)`
+                  : ''}.
+              </p>
+            )}
           </div>
         </dl>
       </section>

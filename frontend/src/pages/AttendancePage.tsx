@@ -281,10 +281,21 @@ export default function AttendancePage() {
             <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
               Ringkasan Kehadiran Hari Ini
             </h2>
-            <Badge tone={rec.status === 'PRESENT' ? 'success' : 'warning'}>
-              {formatAttendanceStatus(rec.status)}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone={rec.status === 'PRESENT' ? 'success' : 'warning'}>
+                {formatAttendanceStatus(rec.status)}
+              </Badge>
+              {rec.isOutsideLocation && (
+                <Badge tone="warning">Di Luar Jangkauan</Badge>
+              )}
+            </div>
           </div>
+
+          {rec.isOutsideLocation && (
+            <p className="text-xs text-[var(--color-warning-text)] bg-amber-50 border border-amber-200 rounded-[var(--radius-sm)] px-3 py-2">
+              Catatan: Sebagian atau seluruh presensi hari ini tercatat di luar jangkauan radius kantor.
+            </p>
+          )}
 
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
