@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Prisma } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { createApp } from '../app.js';
@@ -12,8 +13,23 @@ import { errorHandler } from '../middleware/errorHandler.js';
 import { createParticipantWithUser } from '../repositories/participantRepository.js';
 import { createSessionTokenPair, hashPassword } from '../utils/crypto.js';
 
-const SCRATCH_DIR =
-  'C:/Users/lenovo/.gemini/antigravity/brain/7adcffbc-d0aa-4e72-85b9-62c23ac9ea49/scratch';
+const BACKEND_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+const FIXTURES_DIR = process.env.TEST_FACE_FIXTURES_DIR
+  ? path.resolve(process.env.TEST_FACE_FIXTURES_DIR)
+  : path.resolve(BACKEND_ROOT, 'tests/fixtures/face');
+
+function readFaceFixture(filename: string): Buffer {
+  const fullPath = path.join(FIXTURES_DIR, filename);
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(
+      `File fixture wajah tidak ditemukan: ${fullPath}. Atur env TEST_FACE_FIXTURES_DIR bila lokasi berbeda.`,
+    );
+  }
+  return fs.readFileSync(fullPath);
+}
 
 async function postImage(url: string, buf: Buffer, name: string, cookie: string) {
   const form = new FormData();
@@ -159,15 +175,15 @@ async function runQaNetworkAndEdge() {
       '%PDF-',
     );
 
-    // 4. Live face-service full edge cases (one face, no face, multiple faces, blur, angle, lighting, distance, correct, incorrect, unknown)
-    const p0Reg = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p0_reg.jpg'));
-    const p0Dist = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p0_distance.jpg'));
-    const p0Light = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p0_lighting.jpg'));
-    const p0Angle = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p0_angle.jpg'));
-    const p1Other = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p1_other.jpg'));
-    const noneBuf = fs.readFileSync(path.join(SCRATCH_DIR, 'case_none.jpg'));
-    const multiBuf = fs.readFileSync(path.join(SCRATCH_DIR, 'case_multi.jpg'));
-    const blurBuf = fs.readFileSync(path.join(SCRATCH_DIR, 'case_blur.jpg'));
+    // Uji berbagai skenario wajah ke face-service
+    const p0Reg = readFaceFixture('rec_p0_reg.jpg');
+    const p0Dist = readFaceFixture('rec_p0_distance.jpg');
+    const p0Light = readFaceFixture('rec_p0_lighting.jpg');
+    const p0Angle = readFaceFixture('rec_p0_angle.jpg');
+    const p1Other = readFaceFixture('rec_p1_other.jpg');
+    const noneBuf = readFaceFixture('case_none.jpg');
+    const multiBuf = readFaceFixture('case_multi.jpg');
+    const blurBuf = readFaceFixture('case_blur.jpg');
 
     // Unknown identity before registration
     const unknownRes = await postImage(

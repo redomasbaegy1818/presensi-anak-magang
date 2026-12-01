@@ -12,12 +12,23 @@ import { deletePrivateEvidenceFile } from '../services/evidenceStorageService.js
 import { registerParticipantFace } from '../services/faceVerificationService.js';
 import { AppError } from '../utils/appError.js';
 
-const SCRATCH_DIR =
-  'C:/Users/lenovo/.gemini/antigravity/brain/7adcffbc-d0aa-4e72-85b9-62c23ac9ea49/scratch';
 const BACKEND_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
+const FIXTURES_DIR = process.env.TEST_FACE_FIXTURES_DIR
+  ? path.resolve(process.env.TEST_FACE_FIXTURES_DIR)
+  : path.resolve(BACKEND_ROOT, 'tests/fixtures/face');
+
+function readFaceFixture(filename: string): Buffer {
+  const fullPath = path.join(FIXTURES_DIR, filename);
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(
+      `File fixture wajah tidak ditemukan: ${fullPath}. Atur env TEST_FACE_FIXTURES_DIR bila lokasi berbeda.`,
+    );
+  }
+  return fs.readFileSync(fullPath);
+}
 
 function wibInstant(dateStr: string, hhMm: string): Date {
   return new Date(`${dateStr}T${hhMm}:00+07:00`);
@@ -39,13 +50,11 @@ async function expectAppErrorCode(
 }
 
 async function runTests() {
-  const p0Reg = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p0_reg.jpg'));
-  const p0Lighting = fs.readFileSync(
-    path.join(SCRATCH_DIR, 'rec_p0_lighting.jpg'),
-  );
-  const p1Other = fs.readFileSync(path.join(SCRATCH_DIR, 'rec_p1_other.jpg'));
-  const noneBuf = fs.readFileSync(path.join(SCRATCH_DIR, 'case_none.jpg'));
-  const multiBuf = fs.readFileSync(path.join(SCRATCH_DIR, 'case_multi.jpg'));
+  const p0Reg = readFaceFixture('rec_p0_reg.jpg');
+  const p0Lighting = readFaceFixture('rec_p0_lighting.jpg');
+  const p1Other = readFaceFixture('rec_p1_other.jpg');
+  const noneBuf = readFaceFixture('case_none.jpg');
+  const multiBuf = readFaceFixture('case_multi.jpg');
 
   const app = createApp();
   const server = app.listen(0, '127.0.0.1');
@@ -326,7 +335,7 @@ async function runTests() {
     const inactiveForm = new FormData();
     inactiveForm.append(
       'image',
-      new Blob([p0Reg], { type: 'image/jpeg' }),
+      new Blob([new Uint8Array(p0Reg)], { type: 'image/jpeg' }),
       'inactive.jpg',
     );
     const inactiveRes = await fetch(`${baseUrl}/participant/attendance/mark`, {

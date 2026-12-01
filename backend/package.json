@@ -15,6 +15,8 @@
     "db:verify": "tsx src/scripts/verifyDatabase.ts",
     "db:seed-admin": "tsx src/scripts/seedAdmin.ts",
     "db:reset-password": "tsx src/scripts/resetUserPassword.ts",
+    "qc:reset-presensi": "tsx src/scripts/qcResetParticipant.ts",
+    "qc:hapus-akun": "tsx src/scripts/qcResetParticipant.ts --hapus-akun",
     "smtp:verify": "tsx src/scripts/verifySmtp.ts",
     "test:admin-auth": "tsx src/scripts/testAdminAuth.ts",
     "test:participant-reg": "tsx src/scripts/testParticipantRegistration.ts",
