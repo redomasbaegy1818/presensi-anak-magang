@@ -7,12 +7,14 @@ import {
 } from '../forms/ParticipantRegistrationForm.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 
 export default function RegisterPage() {
   usePageTitle('Registrasi Peserta Magang');
   const navigate = useNavigate();
   const { user, status, registerParticipant } = useAuth();
+  const { showToast } = useToast();
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -55,6 +57,11 @@ export default function RegisterPage() {
     try {
       const res = await registerParticipant(values);
       setRegisteredName(res.participant.fullName);
+      showToast({
+        tone: 'success',
+        title: 'Pendaftaran Akun Berhasil',
+        message: `Akun ${res.participant.fullName} berhasil didaftarkan.`,
+      });
     } catch (error) {
       if (error instanceof ApiError) {
         setErrorMessage(error.message);

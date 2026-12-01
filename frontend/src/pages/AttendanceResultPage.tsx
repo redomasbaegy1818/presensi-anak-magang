@@ -24,7 +24,8 @@ export default function AttendanceResultPage() {
   usePageTitle('Hasil Presensi');
   const navigate = useNavigate();
   const location = useLocation();
-  const stateData = (location.state as ResultLocationState | null)?.attendance;
+  const locationState = location.state as ResultLocationState | null;
+  const stateData = locationState?.attendance;
 
   const [confirmation, setConfirmation] =
     useState<AttendanceConfirmationData | null>(stateData ?? null);

@@ -8,6 +8,7 @@ import {
   LoadingState,
 } from '../components/ui/index.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
   resetPasswordRequest,
@@ -18,6 +19,7 @@ export default function ResetPasswordPage() {
   usePageTitle('Atur Ulang Kata Sandi');
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
+  const { showToast } = useToast();
 
   const [checking, setChecking] = useState(true);
   const [tokenInfo, setTokenInfo] = useState<{
@@ -93,6 +95,11 @@ export default function ResetPasswordPage() {
       const res = await resetPasswordRequest(token, password);
       setCompletedPortal(res.portal);
       setSuccessMessage(res.message);
+      showToast({
+        tone: 'success',
+        title: 'Kata Sandi Diperbarui',
+        message: res.message,
+      });
     } catch (error) {
       setSubmitError(
         error instanceof ApiError

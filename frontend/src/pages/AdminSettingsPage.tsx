@@ -9,6 +9,7 @@ import {
 import { AttendanceSettingsForm } from '../forms/AttendanceSettingsForm.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import {
   getAdminSettings,
   updateAdminSettings,
@@ -24,6 +25,7 @@ export default function AdminSettingsPage() {
   usePageTitle('Pengaturan Presensi');
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const [settings, setSettings] =
     useState<AdminAttendanceSettingsDetail | null>(null);
@@ -79,9 +81,14 @@ export default function AdminSettingsPage() {
     try {
       const response = await updateAdminSettings(values);
       setSettings(response.settings);
-      setSuccessMessage(
-        response.message ?? 'Pengaturan aturan presensi berhasil disimpan.',
-      );
+      const message =
+        response.message ?? 'Pengaturan aturan presensi berhasil disimpan.';
+      setSuccessMessage(message);
+      showToast({
+        tone: 'success',
+        title: 'Pengaturan Presensi Disimpan',
+        message,
+      });
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401) {

@@ -35,4 +35,5 @@ export {
   SuccessState,
 } from './StateFeedback.tsx';
 export { Textarea, type TextareaProps } from './Textarea.tsx';
+export { Toast, type ToastProps, type ToastTone } from './Toast.tsx';
 export { UserAvatar, type UserAvatarProps } from './UserAvatar.tsx';

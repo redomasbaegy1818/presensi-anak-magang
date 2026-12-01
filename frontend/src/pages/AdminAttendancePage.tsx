@@ -17,6 +17,7 @@ import {
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
   correctAdminAttendance,
@@ -55,6 +56,7 @@ export default function AdminAttendancePage() {
   usePageTitle('Data Presensi');
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -212,6 +214,11 @@ export default function AdminAttendancePage() {
 
       setCorrectionTarget(null);
       setFeedbackBanner(res.message);
+      showToast({
+        tone: 'success',
+        title: 'Koreksi Presensi Disimpan',
+        message: res.message,
+      });
       if (detailTargetId === res.record.id) {
         setDetailRecord(res.record);
       }

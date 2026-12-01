@@ -13,6 +13,7 @@ import {
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError, saveBlobAsFile } from '../services/apiClient.ts';
 import {
   downloadParticipantReportFile,
@@ -97,6 +98,7 @@ export default function AttendanceHistoryPage() {
   usePageTitle('Riwayat Presensi');
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const [monthFilter, setMonthFilter] = useState('');
   const [rows, setRows] = useState<AttendanceRecordItem[]>([]);
@@ -154,6 +156,11 @@ export default function AttendanceHistoryPage() {
         monthFilter || undefined,
       );
       saveBlobAsFile(blob, filename);
+      showToast({
+        tone: 'success',
+        title: 'Riwayat Presensi Diunduh',
+        message: `File ${filename} berhasil diunduh.`,
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         clearAuthenticatedUser();

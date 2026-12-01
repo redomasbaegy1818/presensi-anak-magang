@@ -16,6 +16,7 @@ import {
 import { ParticipantEditModal } from '../forms/ParticipantEditModal.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
   deleteAdminParticipant,
@@ -45,6 +46,7 @@ export default function AdminParticipantsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const initialBanner =
     (location.state as { feedbackBanner?: string } | null)?.feedbackBanner ??
@@ -162,6 +164,14 @@ export default function AdminParticipantsPage() {
       const res = await updateAdminParticipantStatus(statusTarget.id, nextStatus);
       setStatusTarget(null);
       setFeedbackBanner(res.message);
+      showToast({
+        tone: nextStatus === 'ACTIVE' ? 'success' : 'warning',
+        title:
+          nextStatus === 'ACTIVE'
+            ? 'Peserta Diaktifkan'
+            : 'Peserta Dinonaktifkan',
+        message: res.message,
+      });
       void fetchParticipants();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -189,6 +199,11 @@ export default function AdminParticipantsPage() {
       const removedLastOnPage = rows.length === 1 && page > 1;
       setDeleteTarget(null);
       setFeedbackBanner(res.message);
+      showToast({
+        tone: 'warning',
+        title: 'Peserta Dihapus',
+        message: res.message,
+      });
       if (removedLastOnPage) {
         setPage((p) => Math.max(1, p - 1));
       } else {
@@ -456,6 +471,11 @@ export default function AdminParticipantsPage() {
         onSaved={(_updated, msg) => {
           setEditingParticipant(null);
           setFeedbackBanner(msg);
+          showToast({
+            tone: 'success',
+            title: 'Data Peserta Diperbarui',
+            message: msg,
+          });
           void fetchParticipants();
         }}
       />

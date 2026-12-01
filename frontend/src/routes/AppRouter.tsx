@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoadingState } from '../components/ui/index.ts';
 import { AuthProvider } from '../context/AuthContext.tsx';
+import { ToastProvider } from '../context/ToastContext.tsx';
 import AdminLoginPage from '../pages/AdminLoginPage.tsx';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage.tsx';
 import LoginPage from '../pages/LoginPage.tsx';
@@ -59,7 +60,8 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Suspense fallback={<RouteLoadingFallback />}>
+        <ToastProvider>
+          <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/" element={<Navigate to="/masuk" replace />} />
             <Route path="/masuk" element={<LoginPage />} />
@@ -107,7 +109,8 @@ export function AppRouter() {
 
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

@@ -12,6 +12,7 @@ import {
   Input,
 } from '../components/ui/index.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
@@ -27,6 +28,7 @@ type ParticipantRecoveryMethod = 'face' | 'email';
 
 export default function ForgotPasswordPage() {
   usePageTitle('Lupa Kata Sandi');
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const portal: 'PARTICIPANT' | 'ADMIN' =
     searchParams.get('portal') === 'admin' ? 'ADMIN' : 'PARTICIPANT';
@@ -290,12 +292,17 @@ export default function ForgotPasswordPage() {
       const res = faceResetToken
         ? await resetPasswordRequest(faceResetToken, newPassword)
         : await resetPasswordWithCodeRequest(
-            identifier.trim(),
-            portal,
-            code,
-            newPassword,
-          );
+          identifier.trim(),
+          portal,
+          code,
+          newPassword,
+        );
       setDoneMessage(res.message);
+      showToast({
+        tone: 'success',
+        title: 'Kata Sandi Diperbarui',
+        message: res.message,
+      });
       setStep('done');
     } catch (error) {
       setErrorMessage(

@@ -177,7 +177,7 @@ export function CameraCaptureFrame({
 
       <div
         className={[
-          'relative aspect-[4/3] w-full overflow-hidden rounded-[var(--radius-md)] border bg-slate-900 flex items-center justify-center transition-colors duration-200',
+          'relative aspect-[4/3] max-h-[300px] sm:max-h-none w-full overflow-hidden rounded-[var(--radius-md)] border bg-slate-900 flex items-center justify-center transition-colors duration-200',
           meta.frameBorderClass,
         ].join(' ')}
       >
@@ -214,16 +214,26 @@ export function CameraCaptureFrame({
         )}
       </div>
 
-      {/* Primary Action Area right below preview for fast mobile ergonomics */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
+      {/* Tombol aksi utama di bawah pratinjau kamera */}
+      <div className="sticky bottom-2 z-10 sm:static flex flex-col sm:flex-row gap-2.5 bg-white/95 sm:bg-transparent backdrop-blur-xs sm:backdrop-blur-none p-1.5 sm:p-0 -mx-1.5 sm:mx-0 rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] sm:shadow-none">
         {state === 'permission' && (
-          <Button size="lg" fullWidth onClick={onRequestPermission}>
+          <Button
+            size="lg"
+            fullWidth
+            className="min-h-[48px]"
+            onClick={onRequestPermission}
+          >
             Izinkan Akses Kamera
           </Button>
         )}
 
         {state === 'unavailable' && (
-          <Button size="lg" fullWidth onClick={onRequestPermission ?? onRetry}>
+          <Button
+            size="lg"
+            fullWidth
+            className="min-h-[48px]"
+            onClick={onRequestPermission ?? onRetry}
+          >
             Coba Aktifkan Kamera Lagi
           </Button>
         )}
@@ -232,7 +242,7 @@ export function CameraCaptureFrame({
           state === 'no_face' ||
           state === 'multiple_faces' ||
           state === 'low_quality') && (
-          <Button size="lg" fullWidth onClick={onCapture}>
+          <Button size="lg" fullWidth className="min-h-[48px]" onClick={onCapture}>
             {captureLabel}
           </Button>
         )}
@@ -240,7 +250,7 @@ export function CameraCaptureFrame({
         {(state === 'loading' ||
           state === 'detecting' ||
           state === 'verifying') && (
-          <Button size="lg" fullWidth loading disabled>
+          <Button size="lg" fullWidth className="min-h-[48px]" loading disabled>
             {displayTitle}
           </Button>
         )}
@@ -250,6 +260,7 @@ export function CameraCaptureFrame({
             variant={state === 'failed' ? 'primary' : 'secondary'}
             size="lg"
             fullWidth
+            className="min-h-[48px]"
             onClick={onRetry}
           >
             {state === 'failed' ? 'Coba Lagi' : 'Ulangi Pemeriksaan'}

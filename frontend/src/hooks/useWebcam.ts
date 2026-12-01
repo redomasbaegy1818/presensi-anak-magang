@@ -8,6 +8,29 @@ export type WebcamStatus =
 
 const MAX_CAPTURE_WIDTH = 640;
 const JPEG_QUALITY = 0.82;
+const CAMERA_GRANTED_STORAGE_KEY = 'presensi_camera_granted';
+
+function markCameraPermissionStored(granted: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (granted) {
+      window.localStorage.setItem(CAMERA_GRANTED_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(CAMERA_GRANTED_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures in private browsing modes.
+  }
+}
+
+function hasStoredCameraPermission(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(CAMERA_GRANTED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function mapCameraError(error: unknown): string {
   if (error instanceof DOMException) {
@@ -90,12 +113,50 @@ export function useWebcam() {
       }
 
       setWebcamStatus('ready');
+      markCameraPermissionStored(true);
     } catch (error) {
       stopCamera();
+      if (
+        error instanceof DOMException &&
+        (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')
+      ) {
+        markCameraPermissionStored(false);
+      }
       setWebcamStatus('unavailable');
       setCameraError(mapCameraError(error));
     }
   }, [stopCamera]);
+
+  const tryAutoStartCamera = useCallback(async () => {
+    if (streamRef.current) return;
+
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.permissions &&
+      typeof navigator.permissions.query === 'function'
+    ) {
+      try {
+        const perm = await navigator.permissions.query({
+          name: 'camera' as PermissionName,
+        });
+        if (perm.state === 'granted') {
+          await startCamera();
+          return;
+        }
+        if (perm.state === 'denied') {
+          markCameraPermissionStored(false);
+          return;
+        }
+        return;
+      } catch {
+        // Fallback below for browsers (e.g., iOS Safari) that do not support camera permissions.query
+      }
+    }
+
+    if (hasStoredCameraPermission()) {
+      await startCamera();
+    }
+  }, [startCamera]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -160,6 +221,7 @@ export function useWebcam() {
     webcamStatus,
     cameraError,
     startCamera,
+    tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
   };

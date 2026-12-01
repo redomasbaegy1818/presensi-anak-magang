@@ -16,6 +16,7 @@ import {
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
@@ -38,11 +39,13 @@ export default function AttendancePage() {
   usePageTitle('Presensi Harian');
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
   const {
     videoRef,
     webcamStatus,
     cameraError,
     startCamera,
+    tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
   } = useWebcam();
@@ -82,33 +85,49 @@ export default function AttendancePage() {
 
     setGeoState('loading');
     setGeoError(null);
+
+    const onSuccess = (position: GeolocationPosition) => {
+      setCoords({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracyMeters: Math.round(position.coords.accuracy),
+      });
+      setGeoState('ready');
+      setGeoError(null);
+    };
+
+    const onFinalError = (err: GeolocationPositionError) => {
+      setGeoState('error');
+      if (err.code === err.PERMISSION_DENIED) {
+        setGeoError(
+          'Izin lokasi GPS ditolak browser. Aktifkan izin lokasi di pengaturan situs lalu tekan Perbarui.',
+        );
+      } else if (err.code === err.POSITION_UNAVAILABLE) {
+        setGeoError(
+          'Sinyal lokasi perangkat tidak tersedia. Pastikan GPS HP aktif lalu coba lagi.',
+        );
+      } else {
+        setGeoError(
+          'Waktu pengambilan lokasi habis. Tekan Perbarui untuk mencoba kembali.',
+        );
+      }
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setCoords({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracyMeters: Math.round(position.coords.accuracy),
-        });
-        setGeoState('ready');
-        setGeoError(null);
-      },
+      onSuccess,
       (err) => {
-        setGeoState('error');
         if (err.code === err.PERMISSION_DENIED) {
-          setGeoError(
-            'Izin lokasi GPS ditolak browser. Aktifkan izin lokasi di pengaturan situs lalu tekan Perbarui Lokasi.',
-          );
-        } else if (err.code === err.POSITION_UNAVAILABLE) {
-          setGeoError(
-            'Sinyal lokasi perangkat tidak tersedia. Pastikan GPS/Location Service perangkat aktif lalu coba lagi.',
-          );
-        } else {
-          setGeoError(
-            'Waktu pengambilan lokasi habis. Tekan Perbarui Lokasi untuk mencoba kembali.',
-          );
+          onFinalError(err);
+          return;
         }
+        // Fallback cepat untuk kondisi sinyal GPS di dalam ruangan
+        navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
+          enableHighAccuracy: false,
+          timeout: 5000,
+          maximumAge: 120_000,
+        });
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+      { enableHighAccuracy: true, timeout: 4500, maximumAge: 45_000 },
     );
   }, []);
 
@@ -155,12 +174,25 @@ export default function AttendancePage() {
       today.todayPermission?.status !== 'APPROVED' &&
       today.nextAction !== 'COMPLETED',
   );
+  const hasCheckedInPre = Boolean(today?.todayRecord?.checkInAt);
+  const isCheckInPre = selectedType === 'CHECK_IN';
+  const canShowCameraCapture = Boolean(
+    canAttemptAttendance &&
+      !(isCheckInPre && hasCheckedInPre) &&
+      !(!isCheckInPre && !hasCheckedInPre),
+  );
 
   useEffect(() => {
     if (requireLocation && canAttemptAttendance) {
       refreshLocation();
     }
   }, [requireLocation, canAttemptAttendance, refreshLocation]);
+
+  useEffect(() => {
+    if (canShowCameraCapture) {
+      void tryAutoStartCamera();
+    }
+  }, [canShowCameraCapture, tryAutoStartCamera]);
 
   if (loadingSummary) {
     return (
@@ -425,6 +457,35 @@ export default function AttendancePage() {
 
       if (result.recorded && result.attendance) {
         stopCamera();
+        const attendance = result.attendance;
+        const typeLabel =
+          attendance.attendanceType === 'CHECK_IN'
+            ? 'Presensi Masuk'
+            : 'Presensi Pulang';
+
+        if (attendance.isOutsideLocation) {
+          showToast({
+            tone: 'danger',
+            title: `${typeLabel} Berhasil (Di Luar Lokasi)`,
+            message:
+              attendance.status === 'LATE'
+                ? 'Presensi tercatat terlambat dan berada di luar jangkauan lokasi kantor.'
+                : 'Presensi berhasil dicatat, namun posisi Anda berada di luar jangkauan lokasi kantor.',
+          });
+        } else if (attendance.status === 'LATE') {
+          showToast({
+            tone: 'warning',
+            title: `${typeLabel} Berhasil (Terlambat)`,
+            message: attendance.confirmationMessage,
+          });
+        } else {
+          showToast({
+            tone: 'success',
+            title: `${typeLabel} Berhasil`,
+            message: attendance.confirmationMessage,
+          });
+        }
+
         navigate('/peserta/hasil-presensi', {
           replace: true,
           state: { attendance: result.attendance },
@@ -487,22 +548,28 @@ export default function AttendancePage() {
         </Alert>
       )}
 
-      <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveWibClock />
-            <span className="text-xs text-[var(--color-text-muted)]">
-              {formatTanggalId(today.attendanceDate)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-              {actionLabel}
-            </span>
+      <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <LiveWibClock />
+              <span className="text-xs text-[var(--color-text-muted)]">
+                {formatTanggalId(today.attendanceDate)}
+              </span>
+            </div>
+            <Link
+              to="/peserta/riwayat"
+              className="text-xs font-medium text-[var(--color-accent-text)] hover:underline sm:hidden shrink-0"
+            >
+              Riwayat
+            </Link>
           </div>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            Masuk {today.rules.workStartTime} WIB (toleransi{' '}
-            {today.rules.lateToleranceMinutes} menit) · Pulang{' '}
+            <span className="font-semibold text-[var(--color-text-primary)]">
+              {actionLabel}
+            </span>{' '}
+            · Masuk {today.rules.workStartTime} WIB (toleransi{' '}
+            {today.rules.lateToleranceMinutes}m) · Pulang{' '}
             {today.rules.workEndTime} WIB
           </p>
           {today.todayRecord?.checkInAt && (
@@ -514,7 +581,7 @@ export default function AttendancePage() {
 
         <Link
           to="/peserta/riwayat"
-          className="text-xs font-medium text-[var(--color-accent-text)] hover:underline shrink-0"
+          className="hidden sm:inline text-xs font-medium text-[var(--color-accent-text)] hover:underline shrink-0"
         >
           Lihat Riwayat
         </Link>
@@ -522,13 +589,13 @@ export default function AttendancePage() {
 
       <section
         aria-label="Pilih Jenis Presensi"
-        className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-4 space-y-3"
+        className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-3 sm:p-4 space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">
-            Pilih Jenis Presensi
+          <h2 className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)]">
+            Jenis Presensi
           </h2>
-          <span className="text-xs text-[var(--color-text-muted)]">
+          <span className="text-[11px] sm:text-xs text-[var(--color-text-muted)]">
             {hasCheckedIn ? 'Check-in selesai' : 'Langkah 1: Masuk'}
           </span>
         </div>
@@ -536,7 +603,7 @@ export default function AttendancePage() {
         <div
           role="radiogroup"
           aria-label="Opsi presensi masuk dan pulang"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          className="grid grid-cols-2 gap-2 sm:gap-2.5"
         >
           <button
             type="button"
@@ -548,15 +615,15 @@ export default function AttendancePage() {
               handleRetry();
             }}
             className={[
-              'text-left rounded-[var(--radius-md)] border p-3 transition-colors cursor-pointer',
+              'text-left rounded-[var(--radius-md)] border p-2.5 sm:p-3 transition-colors cursor-pointer min-h-[48px]',
               isCheckInSelected
                 ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]/70'
                 : 'border-[var(--color-border)] bg-white hover:bg-slate-50',
             ].join(' ')}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                Presensi Masuk
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)]">
+                Masuk
               </span>
               {hasCheckedIn ? (
                 <Badge tone="success">Tercatat</Badge>
@@ -566,10 +633,10 @@ export default function AttendancePage() {
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-[var(--color-text-secondary)] mt-1 tabular-nums">
+            <p className="text-[11px] sm:text-xs text-[var(--color-text-secondary)] mt-1 tabular-nums">
               {hasCheckedIn
-                ? `Masuk tercatat pukul ${formatWaktuWib(today.todayRecord?.checkInAt)}`
-                : `Dibuka ${today.rules.checkInStartTime} WIB · Jam masuk ${today.rules.workStartTime} WIB`}
+                ? `${formatWaktuWib(today.todayRecord?.checkInAt)}`
+                : `${today.rules.checkInStartTime} – ${today.rules.workStartTime} WIB`}
             </p>
           </button>
 
@@ -583,15 +650,15 @@ export default function AttendancePage() {
               handleRetry();
             }}
             className={[
-              'text-left rounded-[var(--radius-md)] border p-3 transition-colors cursor-pointer',
+              'text-left rounded-[var(--radius-md)] border p-2.5 sm:p-3 transition-colors cursor-pointer min-h-[48px]',
               !isCheckInSelected
                 ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]/70'
                 : 'border-[var(--color-border)] bg-white hover:bg-slate-50',
             ].join(' ')}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                Presensi Pulang
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)]">
+                Pulang
               </span>
               {hasCheckedOut ? (
                 <Badge tone="success">Tercatat</Badge>
@@ -601,17 +668,17 @@ export default function AttendancePage() {
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-[var(--color-text-secondary)] mt-1 tabular-nums">
+            <p className="text-[11px] sm:text-xs text-[var(--color-text-secondary)] mt-1 tabular-nums">
               {hasCheckedIn
-                ? `Jam pulang ${today.rules.workEndTime} – ${today.rules.checkOutEndTime} WIB`
-                : 'Tersedia setelah melakukan presensi masuk'}
+                ? `${today.rules.workEndTime} – ${today.rules.checkOutEndTime} WIB`
+                : 'Setelah check-in'}
             </p>
           </button>
         </div>
       </section>
 
       {today.rules.requireLocation && (
-        <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-4 space-y-2">
+        <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-3 sm:p-4 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-[var(--color-text-primary)]">

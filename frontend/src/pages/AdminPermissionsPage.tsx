@@ -15,6 +15,7 @@ import {
   type TableColumn,
 } from '../components/ui/index.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import {
   getAdminPermissions,
   reviewAdminPermission,
@@ -58,6 +59,7 @@ function formatDateRangeId(startDate: string, endDate: string): string {
 
 export default function AdminPermissionsPage() {
   usePageTitle('Pengajuan Izin');
+  const { showToast } = useToast();
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -156,6 +158,14 @@ export default function AdminPermissionsPage() {
         adminNote: adminNote.trim() || undefined,
       });
       setFeedback(result.message);
+      showToast({
+        tone: reviewDecision === 'APPROVED' ? 'success' : 'warning',
+        title:
+          reviewDecision === 'APPROVED'
+            ? 'Pengajuan Izin Disetujui'
+            : 'Pengajuan Izin Ditolak',
+        message: result.message,
+      });
       setReviewTarget(null);
       await loadPermissions();
     } catch (err) {

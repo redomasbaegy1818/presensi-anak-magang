@@ -15,6 +15,7 @@ import {
   type TableColumn,
 } from '../components/ui/index.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
   createParticipantPermission,
@@ -121,6 +122,7 @@ const COLUMNS: TableColumn<PermissionRequestItem>[] = [
 
 export default function ParticipantPermissionsPage() {
   usePageTitle('Pengajuan Izin');
+  const { showToast } = useToast();
 
   const defaultToday = getTodayWibDateInput();
   const [type, setType] = useState<PermissionType>('IZIN');
@@ -189,6 +191,11 @@ export default function ParticipantPermissionsPage() {
         reason: reason.trim(),
       });
       setSuccessMessage(result.message);
+      showToast({
+        tone: 'success',
+        title: 'Pengajuan Izin Terkirim',
+        message: result.message,
+      });
       setReason('');
       setPermissions((prev) => [result.permission, ...prev]);
       setPage(1);

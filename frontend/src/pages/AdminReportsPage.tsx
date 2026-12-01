@@ -17,6 +17,7 @@ import {
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import {
   downloadAdminReportFile,
   getAdminReports,
@@ -104,6 +105,7 @@ export default function AdminReportsPage() {
   usePageTitle('Laporan Kehadiran');
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const initialDates = useMemo(() => getDefaultDatesForType('monthly'), []);
   const [reportType, setReportType] = useState<ReportType>('monthly');
@@ -239,6 +241,11 @@ export default function AdminReportsPage() {
         format,
       );
       saveBlobAsFile(blob, filename);
+      showToast({
+        tone: 'success',
+        title: 'Laporan Kehadiran Diunduh',
+        message: `File ${filename} berhasil diunduh.`,
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();

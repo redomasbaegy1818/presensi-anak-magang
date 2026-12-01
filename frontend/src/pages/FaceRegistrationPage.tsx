@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CameraCaptureFrame,
@@ -8,6 +8,7 @@ import {
 import { Alert, Button } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
 import { ApiError } from '../services/apiClient.ts';
 import { registerParticipantFaceFrame } from '../services/faceService.ts';
@@ -20,11 +21,13 @@ export default function FaceRegistrationPage() {
   usePageTitle('Pendaftaran Wajah');
   const navigate = useNavigate();
   const { user, refreshSession } = useAuth();
+  const { showToast } = useToast();
   const {
     videoRef,
     webcamStatus,
     cameraError,
     startCamera,
+    tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
   } = useWebcam();
@@ -43,6 +46,12 @@ export default function FaceRegistrationPage() {
   const [detectedBox, setDetectedBox] = useState<FaceBoundingBox | null>(null);
 
   const alreadyRegistered = Boolean(user?.participant?.faceRegistered);
+
+  useEffect(() => {
+    if (!alreadyRegistered) {
+      void tryAutoStartCamera();
+    }
+  }, [alreadyRegistered, tryAutoStartCamera]);
 
   const uiState: CameraUiState = (() => {
     if (flowState === 'success') return 'success';
@@ -69,6 +78,13 @@ export default function FaceRegistrationPage() {
       setFlowState('success');
       setStatusTitle('Pendaftaran wajah berhasil');
       stopCamera();
+      showToast({
+        tone: 'success',
+        title: 'Pendaftaran Wajah Berhasil',
+        message:
+          result.message ||
+          'Data wajah Anda berhasil disimpan dan siap digunakan untuk presensi.',
+      });
       await refreshSession();
       return;
     }

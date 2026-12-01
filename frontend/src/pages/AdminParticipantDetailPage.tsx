@@ -15,6 +15,7 @@ import {
 import { ParticipantEditModal } from '../forms/ParticipantEditModal.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
+import { useToast } from '../hooks/useToast.ts';
 import { ApiError } from '../services/apiClient.ts';
 import {
   createAdminParticipantResetLink,
@@ -87,6 +88,7 @@ export default function AdminParticipantDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { clearAuthenticatedUser } = useAuth();
+  const { showToast } = useToast();
 
   const [participant, setParticipant] = useState<ParticipantProfile | null>(null);
   const [recentAttendances, setRecentAttendances] = useState<
@@ -159,6 +161,14 @@ export default function AdminParticipantDetailPage() {
       const res = await updateAdminParticipantStatus(participant.id, nextStatus);
       setParticipant(res.participant);
       setFeedbackBanner(res.message);
+      showToast({
+        tone: nextStatus === 'ACTIVE' ? 'success' : 'warning',
+        title:
+          nextStatus === 'ACTIVE'
+            ? 'Peserta Diaktifkan'
+            : 'Peserta Dinonaktifkan',
+        message: res.message,
+      });
       setStatusModalOpen(false);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -183,6 +193,11 @@ export default function AdminParticipantDetailPage() {
 
     try {
       const res = await deleteAdminParticipant(participant.id);
+      showToast({
+        tone: 'warning',
+        title: 'Peserta Dihapus',
+        message: res.message,
+      });
       navigate('/admin/peserta', {
         replace: true,
         state: { feedbackBanner: res.message },
@@ -217,6 +232,11 @@ export default function AdminParticipantDetailPage() {
         expiresInMinutes: res.expiresInMinutes,
         message: res.message,
       });
+      showToast({
+        tone: 'success',
+        title: 'Tautan Reset Dibuat',
+        message: res.message,
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();
@@ -237,6 +257,11 @@ export default function AdminParticipantDetailPage() {
     try {
       await navigator.clipboard.writeText(resetLinkResult.resetUrl);
       setCopiedResetLink(true);
+      showToast({
+        tone: 'success',
+        title: 'Tautan Reset Disalin',
+        message: 'Tautan reset kata sandi berhasil disalin ke papan klip.',
+      });
     } catch {
       setCopiedResetLink(false);
     }
@@ -433,6 +458,11 @@ export default function AdminParticipantDetailPage() {
           setParticipant(updated);
           setEditOpen(false);
           setFeedbackBanner(msg);
+          showToast({
+            tone: 'success',
+            title: 'Data Peserta Diperbarui',
+            message: msg,
+          });
         }}
       />
 

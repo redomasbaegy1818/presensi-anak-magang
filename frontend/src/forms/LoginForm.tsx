@@ -28,14 +28,16 @@ function readStoredIdentifier(key?: string): {
     return { identifier: '', remembered: false };
   }
   try {
-    const saved = window.localStorage.getItem(key);
-    if (saved) {
-      return { identifier: saved, remembered: true };
-    }
+    const saved = window.localStorage.getItem(key) ?? '';
+    const pref = window.localStorage.getItem(`${key}:pref`);
+    return {
+      identifier: saved,
+      remembered: pref !== '0',
+    };
   } catch {
     // Ignore storage read failures in private browsing modes.
   }
-  return { identifier: '', remembered: false };
+  return { identifier: '', remembered: true };
 }
 
 export function LoginForm({
@@ -78,6 +80,10 @@ export function LoginForm({
 
     if (rememberStorageKey && typeof window !== 'undefined') {
       try {
+        window.localStorage.setItem(
+          `${rememberStorageKey}:pref`,
+          rememberMe ? '1' : '0',
+        );
         if (rememberMe) {
           window.localStorage.setItem(rememberStorageKey, trimmed);
         } else {
