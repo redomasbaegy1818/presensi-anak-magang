@@ -6,7 +6,10 @@ import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { ApiError } from '../services/apiClient.ts';
 
-type ParticipantLoginNotice = 'unauthorized' | 'logged_out';
+type ParticipantLoginNotice =
+  | 'unauthorized'
+  | 'logged_out'
+  | 'registration_cancelled';
 
 interface LoginLocationState {
   authNotice?: ParticipantLoginNotice;
@@ -122,6 +125,10 @@ export default function LoginPage() {
           ) : locationState?.authNotice === 'unauthorized' ? (
             <Alert tone="warning" title="Akses Dibatasi">
               Silakan masuk terlebih dahulu untuk membuka portal peserta.
+            </Alert>
+          ) : locationState?.authNotice === 'registration_cancelled' ? (
+            <Alert tone="info" title="Pendaftaran Dibatalkan">
+              Pendaftaran akun yang belum menyelesaikan verifikasi wajah telah dibatalkan. Anda dapat mendaftar ulang dengan data dan wajah yang sesuai.
             </Alert>
           ) : (
             locationState?.authNotice === 'logged_out' && (

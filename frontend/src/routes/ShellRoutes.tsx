@@ -106,9 +106,11 @@ export function ParticipantShellRoute() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const facePending = Boolean(user?.participant && !user.participant.faceRegistered);
 
   const navItems: NavItem[] = PARTICIPANT_NAV_CONFIG.map((item) => ({
     ...item,
+    disabled: facePending && item.id !== 'presensi',
     active:
       item.id === 'presensi'
         ? pathname === '/peserta/presensi' ||
@@ -131,6 +133,10 @@ export function ParticipantShellRoute() {
       participantName={user?.participant?.fullName || user?.email}
       navItems={navItems}
       onNavigate={(id) => {
+        if (facePending) {
+          if (id === 'presensi') navigate('/peserta/daftar-wajah');
+          return;
+        }
         const target = PARTICIPANT_NAV_CONFIG.find((item) => item.id === id);
         if (target) navigate(target.href);
       }}

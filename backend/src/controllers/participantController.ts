@@ -18,7 +18,9 @@ import {
   getParticipantPermissionsList,
   submitParticipantPermission,
 } from '../services/permissionService.js';
+import { cancelIncompleteParticipantRegistration } from '../services/authService.js';
 import { AppError } from '../utils/appError.js';
+import { clearSessionCookie } from '../utils/cookies.js';
 import type { ParticipantCreatePermissionInput } from '../validation/permissionSchemas.js';
 
 export async function handleGetParticipantProfile(
@@ -208,4 +210,19 @@ export async function handleCreateParticipantPermission(
     body,
   );
   res.status(201).json(result);
+}
+
+export async function handleCancelParticipantRegistration(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.authUser?.participant) {
+    throw AppError.forbidden('Akun peserta tidak ditemukan.');
+  }
+
+  const result = await cancelIncompleteParticipantRegistration(
+    req.authUser.participant.id,
+  );
+  clearSessionCookie(res);
+  res.status(200).json(result);
 }

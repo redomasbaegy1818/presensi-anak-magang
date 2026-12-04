@@ -57,7 +57,7 @@ export async function findPermissionCoveringDate(
   date: Date,
   statuses: PermissionStatus[] = ['PENDING', 'APPROVED'],
 ) {
-  return prisma.permissionRequest.findFirst({
+  const matches = await prisma.permissionRequest.findMany({
     where: {
       participantId,
       status: { in: statuses },
@@ -75,6 +75,14 @@ export async function findPermissionCoveringDate(
       endDate: true,
     },
   });
+
+  if (matches.length === 0) return null;
+
+  return (
+    matches.find((item) => item.status === 'APPROVED') ??
+    matches.find((item) => item.status === 'PENDING') ??
+    matches[0]!
+  );
 }
 
 export async function createPermissionRequest(input: {

@@ -194,6 +194,28 @@ export default function AttendancePage() {
     }
   }, [canShowCameraCapture, tryAutoStartCamera]);
 
+  useEffect(() => {
+    const perm = today?.todayPermission;
+    if (!perm || perm.status !== 'REJECTED' || hasCheckedInPre) return;
+
+    const seenKey = `mp_seen_rejected_perm_${perm.id}`;
+    try {
+      if (window.localStorage.getItem(seenKey) === '1') return;
+      window.localStorage.setItem(seenKey, '1');
+    } catch {
+      // Abaikan kegagalan localStorage pada mode privat.
+    }
+
+    showToast({
+      tone: 'danger',
+      title: 'Izin Anda Ditolak',
+      message: perm.adminNote
+        ? `Izin Anda ditolak, mohon melakukan presensi seperti biasa. Catatan admin: ${perm.adminNote}`
+        : 'Izin Anda ditolak, mohon melakukan presensi seperti biasa.',
+      durationMs: 7500,
+    });
+  }, [today?.todayPermission, hasCheckedInPre, showToast]);
+
   if (loadingSummary) {
     return (
       <div className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] p-6">
@@ -527,6 +549,29 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-4 animate-panel-enter">
+      {today.todayPermission?.status === 'REJECTED' && !hasCheckedIn && (
+        <Alert
+          tone="danger"
+          title="Pengajuan Izin Ditolak"
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/peserta/izin')}
+            >
+              Lihat Detail Izin
+            </Button>
+          }
+        >
+          Izin Anda ditolak, mohon melakukan presensi seperti biasa.
+          {today.todayPermission.adminNote && (
+            <span className="block mt-1 text-xs">
+              Catatan admin: {today.todayPermission.adminNote}
+            </span>
+          )}
+        </Alert>
+      )}
+
       {today.todayPermission?.status === 'PENDING' && (
         <Alert
           tone="info"

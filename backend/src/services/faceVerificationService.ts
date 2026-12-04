@@ -1,5 +1,6 @@
 import {
   getProtectedFaceTemplateForVerification,
+  listOtherProtectedFaceTemplates,
   upsertProtectedFaceTemplate,
 } from '../repositories/faceTemplateRepository.js';
 import { findParticipantById } from '../repositories/participantRepository.js';
@@ -85,6 +86,42 @@ export async function registerParticipantFace(
       updatedAt: null,
       message: extracted.message,
     };
+  }
+
+  const [setting, otherTemplates] = await Promise.all([
+    getOrCreateAttendanceSetting(),
+    listOtherProtectedFaceTemplates(participant.id),
+  ]);
+
+  for (const other of otherTemplates) {
+    if (
+      other.modelName !== extracted.modelName ||
+      other.embeddingDim !== extracted.embedding.length
+    ) {
+      continue;
+    }
+
+    let otherEmbedding: number[];
+    try {
+      otherEmbedding = decryptEmbedding(
+        other.encryptedEmbedding,
+        other.encryptionIv,
+        other.encryptionAuthTag,
+      );
+    } catch {
+      continue;
+    }
+
+    const similarity = computeCosineSimilarity(
+      extracted.embedding,
+      otherEmbedding,
+    );
+    if (similarity >= setting.faceMatchThreshold) {
+      throw AppError.conflict(
+        'Wajah ini sudah terdaftar pada akun peserta lain. Satu wajah hanya dapat digunakan untuk satu akun.',
+        'DUPLICATE_FACE_TEMPLATE',
+      );
+    }
   }
 
   const encrypted = encryptEmbedding(extracted.embedding);

@@ -55,5 +55,13 @@ export function ProtectedParticipantRoute() {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
+  if (
+    user.participant &&
+    !user.participant.faceRegistered &&
+    !location.pathname.startsWith('/peserta/daftar-wajah')
+  ) {
+    return <Navigate to="/peserta/daftar-wajah" replace />;
+  }
+
   return <Outlet />;
 }

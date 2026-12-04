@@ -51,6 +51,14 @@ export async function submitParticipantPermission(
     );
   }
 
+  if (!participant.faceTemplate) {
+    throw new AppError(
+      403,
+      'FACE_NOT_REGISTERED',
+      'Selesaikan pendaftaran wajah terlebih dahulu sebelum mengajukan izin.',
+    );
+  }
+
   const pStart = participant.internshipStartDate.toISOString().slice(0, 10);
   const pEnd = participant.internshipEndDate.toISOString().slice(0, 10);
   if (input.startDate < pStart || input.endDate > pEnd) {

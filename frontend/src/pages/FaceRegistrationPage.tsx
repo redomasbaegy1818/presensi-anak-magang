@@ -5,12 +5,13 @@ import {
   WebcamPreview,
   type CameraUiState,
 } from '../components/camera/index.ts';
-import { Alert, Button } from '../components/ui/index.ts';
+import { Alert, Button, Modal } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
 import { ApiError } from '../services/apiClient.ts';
+import { cancelParticipantRegistrationRequest } from '../services/authService.ts';
 import { registerParticipantFaceFrame } from '../services/faceService.ts';
 import type {
   FaceBoundingBox,
@@ -20,7 +21,7 @@ import type {
 export default function FaceRegistrationPage() {
   usePageTitle('Pendaftaran Wajah');
   const navigate = useNavigate();
-  const { user, refreshSession } = useAuth();
+  const { user, refreshSession, clearAuthenticatedUser } = useAuth();
   const { showToast } = useToast();
   const {
     videoRef,
@@ -44,6 +45,9 @@ export default function FaceRegistrationPage() {
   const [statusTitle, setStatusTitle] = useState<string | undefined>(undefined);
   const [statusMessage, setStatusMessage] = useState<string | undefined>(undefined);
   const [detectedBox, setDetectedBox] = useState<FaceBoundingBox | null>(null);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const alreadyRegistered = Boolean(user?.participant?.faceRegistered);
 
@@ -115,6 +119,11 @@ export default function FaceRegistrationPage() {
       setStatusTitle('Pendaftaran wajah belum berhasil');
       if (error instanceof ApiError) {
         setStatusMessage(error.message);
+        showToast({
+          tone: 'danger',
+          title: 'Pendaftaran Wajah Ditolak',
+          message: error.message,
+        });
       } else {
         setStatusMessage(
           'Pendaftaran wajah gagal diproses. Periksa koneksi Anda lalu coba lagi.',
@@ -133,13 +142,49 @@ export default function FaceRegistrationPage() {
     }
   };
 
+  const handleCancelRegistration = async () => {
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await cancelParticipantRegistrationRequest();
+      stopCamera();
+      setCancelConfirmOpen(false);
+      clearAuthenticatedUser();
+      showToast({
+        tone: 'success',
+        title: 'Pendaftaran Dibatalkan',
+        message: res.message,
+      });
+      navigate('/masuk', {
+        replace: true,
+        state: { authNotice: 'registration_cancelled' },
+      });
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : 'Gagal membatalkan pendaftaran. Periksa koneksi Anda lalu coba lagi.';
+      setCancelError(message);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   return (
     <div className="space-y-3">
-      {alreadyRegistered && flowState !== 'success' && (
+      {alreadyRegistered && flowState !== 'success' ? (
         <Alert tone="info" title="Wajah Sudah Terdaftar">
           Data wajah Anda sudah aktif. Anda dapat langsung melakukan presensi
           atau memperbarui foto wajah di bawah ini.
         </Alert>
+      ) : (
+        !alreadyRegistered &&
+        flowState !== 'success' && (
+          <Alert tone="warning" title="Selesaikan Pendaftaran Wajah">
+            Menu Presensi, Pengajuan Izin, Riwayat, dan Profil terkunci sampai
+            wajah Anda berhasil didaftarkan dan lolos verifikasi keunikan sistem.
+          </Alert>
+        )
       )}
 
       <CameraCaptureFrame
@@ -179,25 +224,79 @@ export default function FaceRegistrationPage() {
         </ul>
       </details>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
-        <Link
-          to="/peserta/profil"
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:underline"
-        >
-          Kembali ke Profil
-        </Link>
-        <Button
-          size="sm"
-          variant={
-            flowState === 'success' || alreadyRegistered
-              ? 'primary'
-              : 'secondary'
-          }
-          onClick={() => navigate('/peserta/presensi')}
-        >
-          Ke Halaman Presensi
-        </Button>
-      </div>
+      {alreadyRegistered || flowState === 'success' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
+          <Link
+            to="/peserta/profil"
+            className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:underline"
+          >
+            Kembali ke Profil
+          </Link>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => navigate('/peserta/presensi')}
+          >
+            Ke Halaman Presensi
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
+          <span className="text-xs text-[var(--color-text-secondary)]">
+            Salah mendaftar atau ingin memakai akun lain?
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setCancelError(null);
+              setCancelConfirmOpen(true);
+            }}
+          >
+            Batalkan Pendaftaran
+          </Button>
+        </div>
+      )}
+
+      <Modal
+        open={cancelConfirmOpen}
+        onClose={() => {
+          if (!cancelling) setCancelConfirmOpen(false);
+        }}
+        title="Batalkan Pendaftaran Akun?"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={cancelling}
+              onClick={() => setCancelConfirmOpen(false)}
+            >
+              Kembali
+            </Button>
+            <Button
+              variant="danger"
+              loading={cancelling}
+              onClick={() => {
+                void handleCancelRegistration();
+              }}
+            >
+              Ya, Batalkan Pendaftaran
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-[var(--color-text-secondary)]">
+          {cancelError && (
+            <Alert tone="danger" title="Pembatalan Gagal">
+              {cancelError}
+            </Alert>
+          )}
+          <p>
+            Akun dan data pendaftaran Anda yang belum menyelesaikan verifikasi
+            wajah akan dihapus dari sistem sehingga Anda dapat mendaftar ulang.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

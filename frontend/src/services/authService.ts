@@ -50,6 +50,18 @@ export function logoutRequest(): Promise<{ message: string }> {
   });
 }
 
+export function cancelParticipantRegistrationRequest(): Promise<{
+  cancelled: boolean;
+  message: string;
+}> {
+  return apiRequest<{ cancelled: boolean; message: string }>(
+    '/participant/registration',
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
 export function getAdminOverview(): Promise<AdminOverviewResponse> {
   return apiRequest<AdminOverviewResponse>('/admin/overview');
 }

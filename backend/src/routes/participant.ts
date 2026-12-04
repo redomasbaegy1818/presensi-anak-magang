@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  handleCancelParticipantRegistration,
   handleCreateParticipantPermission,
   handleExportParticipantReport,
   handleGetAttendanceHistory,
@@ -27,6 +28,10 @@ export const participantRouter = Router();
 participantRouter.use(requireAuth, requireRole('PARTICIPANT'));
 
 participantRouter.get('/profile', asyncHandler(handleGetParticipantProfile));
+participantRouter.delete(
+  '/registration',
+  asyncHandler(handleCancelParticipantRegistration),
+);
 
 participantRouter.post(
   '/face/register',

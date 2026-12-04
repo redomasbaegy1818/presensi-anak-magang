@@ -45,17 +45,17 @@ export function FieldShell({
         )}
       </label>
 
-      {hint && (
-        <p id={hintId} className="text-xs text-[var(--color-text-secondary)]">
-          {hint}
-        </p>
-      )}
-
       {children({
         id: fieldId,
         describedBy,
         isInvalid: Boolean(error),
       })}
+
+      {hint && (
+        <p id={hintId} className="text-xs text-[var(--color-text-secondary)]">
+          {hint}
+        </p>
+      )}
 
       {error && (
         <p

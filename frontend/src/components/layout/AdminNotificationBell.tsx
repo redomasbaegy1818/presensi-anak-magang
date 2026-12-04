@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getAdminParticipants } from '../../services/adminService.ts';
 import { getAdminOverview } from '../../services/authService.ts';
@@ -15,11 +15,39 @@ type NotificationSeverity = 'danger' | 'warning' | 'info';
 
 interface AdminNotificationItem {
   id: string;
+  signature: string;
   severity: NotificationSeverity;
   title: string;
   description: string;
   href: string;
   actionLabel: string;
+}
+
+const SEEN_STORAGE_KEY = 'mp_admin_seen_notifications';
+
+function readSeenSignatures(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(SEEN_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((item): item is string => typeof item === 'string'));
+    }
+  } catch {
+    // Abaikan kegagalan baca localStorage pada mode privat.
+  }
+  return new Set();
+}
+
+function writeSeenSignatures(keys: Set<string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const recent = Array.from(keys).slice(-50);
+    window.localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(recent));
+  } catch {
+    // Abaikan kegagalan tulis localStorage pada mode privat.
+  }
 }
 
 const SEVERITY_STYLES: Record<
@@ -48,6 +76,9 @@ export function AdminNotificationBell() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<AdminNotificationItem[]>([]);
+  const [seenKeys, setSeenKeys] = useState<Set<string>>(() =>
+    readSeenSignatures(),
+  );
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -63,15 +94,18 @@ export function AdminNotificationBell() {
       ]);
 
       const nextItems: AdminNotificationItem[] = [];
-      const { summary, recentPermissions, recentAttendance } = overview;
+      const { summary, recentPermissions, recentAttendance, attendanceDate } =
+        overview;
 
       if (summary.pendingPermissions > 0) {
         const names = recentPermissions
           .slice(0, 2)
           .map((item) => item.participantName)
           .join(', ');
+        const ids = recentPermissions.map((item) => item.id).join(',');
         nextItems.push({
           id: 'pending-permissions',
+          signature: `pending-permissions:${summary.pendingPermissions}:${ids}`,
           severity: 'info',
           title: `${summary.pendingPermissions} Pengajuan Izin Menunggu Peninjauan`,
           description: names
@@ -91,6 +125,7 @@ export function AdminNotificationBell() {
           .join(', ');
         nextItems.push({
           id: 'outside-location',
+          signature: `outside-location:${attendanceDate}:${outsideCount}:${outsideNames}`,
           severity: 'danger',
           title: `${outsideCount} Presensi di Luar Lokasi Kantor`,
           description: outsideNames
@@ -104,6 +139,7 @@ export function AdminNotificationBell() {
       if (health && health.faceService !== 'connected') {
         nextItems.push({
           id: 'face-service-down',
+          signature: `face-service-down:${attendanceDate}`,
           severity: 'danger',
           title: 'Layanan Face Service Belum Terhubung',
           description:
@@ -116,6 +152,7 @@ export function AdminNotificationBell() {
       if (summary.lateToday > 0) {
         nextItems.push({
           id: 'late-today',
+          signature: `late-today:${attendanceDate}:${summary.lateToday}`,
           severity: 'warning',
           title: `${summary.lateToday} Peserta Terlambat Hari Ini`,
           description:
@@ -128,6 +165,7 @@ export function AdminNotificationBell() {
       if (unregistered && unregistered.total > 0) {
         nextItems.push({
           id: 'unregistered-faces',
+          signature: `unregistered-faces:${unregistered.total}`,
           severity: 'warning',
           title: `${unregistered.total} Peserta Aktif Belum Daftar Wajah`,
           description:
@@ -177,6 +215,24 @@ export function AdminNotificationBell() {
   }, [loadNotifications]);
 
   useEffect(() => {
+    if (!open || items.length === 0) return;
+
+    setSeenKeys((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const item of items) {
+        if (!next.has(item.signature)) {
+          next.add(item.signature);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      writeSeenSignatures(next);
+      return next;
+    });
+  }, [open, items]);
+
+  useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
@@ -204,8 +260,11 @@ export function AdminNotificationBell() {
     };
   }, [open]);
 
-  const count = items.length;
-  const badgeText = count > 9 ? '9+' : String(count);
+  const unreadCount = useMemo(
+    () => items.filter((item) => !seenKeys.has(item.signature)).length,
+    [items, seenKeys],
+  );
+  const badgeText = unreadCount > 9 ? '9+' : String(unreadCount);
 
   return (
     <div ref={containerRef} className="relative">
@@ -221,15 +280,15 @@ export function AdminNotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={
-          count > 0
-            ? `Notifikasi penting (${count})`
-            : 'Notifikasi penting (kosong)'
+          unreadCount > 0
+            ? `Notifikasi penting (${unreadCount} belum dibaca)`
+            : 'Notifikasi penting'
         }
         title="Notifikasi penting"
         className="relative inline-flex size-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
       >
         <IconBell className="size-4.5" />
-        {count > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-[var(--color-accent)] text-white text-[10px] font-semibold leading-4 text-center tabular-nums">
             {badgeText}
           </span>
@@ -248,8 +307,8 @@ export function AdminNotificationBell() {
                 Notifikasi Penting
               </p>
               <p className="text-xs text-[var(--color-text-muted)]">
-                {count > 0
-                  ? `${count} hal perlu perhatian admin`
+                {items.length > 0
+                  ? `${items.length} info aktif · sudah dilihat`
                   : 'Semua kondisi terpantau normal'}
               </p>
             </div>

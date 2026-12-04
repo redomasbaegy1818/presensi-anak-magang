@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Input, Select } from '../components/ui/index.ts';
+import { Button, Combobox, Input } from '../components/ui/index.ts';
+import { PLACEMENT_DIVISIONS } from '../constants/divisions.ts';
 import type { ParticipantRegistrationPayload } from '../types/domain.ts';
 
 export type ParticipantRegistrationValues = ParticipantRegistrationPayload;
@@ -10,14 +11,6 @@ export interface ParticipantRegistrationFormProps {
   onSubmit: (values: ParticipantRegistrationValues) => void | Promise<void>;
   onCancel?: () => void;
 }
-
-const DIVISION_OPTIONS = [
-  { value: 'Teknologi Informasi', label: 'Teknologi Informasi' },
-  { value: 'Umum & Administrasi', label: 'Umum & Administrasi' },
-  { value: 'Keuangan', label: 'Keuangan' },
-  { value: 'Hubungan Masyarakat', label: 'Hubungan Masyarakat' },
-  { value: 'Operasional', label: 'Operasional' },
-];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^(?:\+62|62|0)[0-9\s-]{8,16}$/;
@@ -54,8 +47,8 @@ function validateClient(
   if (values.major.trim().length < 2) {
     errors.major = 'Jurusan wajib diisi.';
   }
-  if (!values.division.trim()) {
-    errors.division = 'Divisi penempatan wajib dipilih.';
+  if (values.division.trim().length < 2) {
+    errors.division = 'Divisi penempatan wajib diisi minimal 2 karakter.';
   }
 
   const normalizedPhone = values.phone.replace(/[\s-]+/g, '').trim();
@@ -177,14 +170,14 @@ export function ParticipantRegistrationForm({
           error={getError('major')}
         />
 
-        <Select
+        <Combobox
           label="Divisi Penempatan"
           required
           disabled={loading}
-          placeholder="Pilih divisi..."
+          placeholder="Pilih atau tulis divisi penempatan..."
           value={values.division}
-          onChange={(e) => updateField('division', e.target.value)}
-          options={DIVISION_OPTIONS}
+          onValueChange={(value) => updateField('division', value)}
+          options={PLACEMENT_DIVISIONS}
           error={getError('division')}
         />
 
@@ -217,6 +210,7 @@ export function ParticipantRegistrationForm({
           autoComplete="new-password"
           required
           disabled={loading}
+          placeholder="Minimal 8 karakter"
           hint="Minimal 8 karakter."
           value={values.password}
           onChange={(e) => updateField('password', e.target.value)}

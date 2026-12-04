@@ -83,29 +83,44 @@ export function ParticipantLayout({
           <ul className="flex items-center gap-1">
             {navItems.map((item) => (
               <li key={item.id}>
-                <a
-                  href={item.href}
-                  aria-current={item.active ? 'page' : undefined}
-                  onClick={(e) => {
-                    if (onNavigate) {
-                      e.preventDefault();
-                      onNavigate(item.id);
-                    }
-                  }}
-                  className={[
-                    'inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 transition-colors',
-                    item.active
-                      ? 'border-[var(--color-accent)] text-[var(--color-accent-text)] font-semibold'
-                      : 'border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] font-medium',
-                  ].join(' ')}
-                >
-                  {item.icon && (
-                    <span aria-hidden="true" className="shrink-0">
-                      {item.icon}
-                    </span>
-                  )}
-                  <span>{item.label}</span>
-                </a>
+                {item.disabled ? (
+                  <span
+                    aria-disabled="true"
+                    title="Selesaikan pendaftaran wajah terlebih dahulu"
+                    className="inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 border-transparent text-[var(--color-text-muted)] opacity-50 cursor-not-allowed font-medium select-none"
+                  >
+                    {item.icon && (
+                      <span aria-hidden="true" className="shrink-0">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span>{item.label}</span>
+                  </span>
+                ) : (
+                  <a
+                    href={item.href}
+                    aria-current={item.active ? 'page' : undefined}
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate(item.id);
+                      }
+                    }}
+                    className={[
+                      'inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 transition-colors',
+                      item.active
+                        ? 'border-[var(--color-accent)] text-[var(--color-accent-text)] font-semibold'
+                        : 'border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] font-medium',
+                    ].join(' ')}
+                  >
+                    {item.icon && (
+                      <span aria-hidden="true" className="shrink-0">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span>{item.label}</span>
+                  </a>
+                )}
               </li>
             ))}
           </ul>
@@ -130,29 +145,44 @@ export function ParticipantLayout({
         <ul className="grid grid-cols-4">
           {navItems.map((item) => (
             <li key={item.id}>
-              <a
-                href={item.href}
-                aria-current={item.active ? 'page' : undefined}
-                onClick={(e) => {
-                  if (onNavigate) {
-                    e.preventDefault();
-                    onNavigate(item.id);
-                  }
-                }}
-                className={[
-                  'flex flex-col items-center justify-center gap-0.5 min-h-14 px-2 py-1.5 text-xs border-t-2 transition-colors',
-                  item.active
-                    ? 'border-[var(--color-accent)] text-[var(--color-accent-text)] font-semibold bg-[var(--color-accent-subtle)]/40'
-                    : 'border-transparent text-[var(--color-text-secondary)] font-medium',
-                ].join(' ')}
-              >
-                {item.icon && (
-                  <span aria-hidden="true" className="shrink-0">
-                    {item.icon}
-                  </span>
-                )}
-                <span>{item.label}</span>
-              </a>
+              {item.disabled ? (
+                <span
+                  aria-disabled="true"
+                  title="Selesaikan pendaftaran wajah terlebih dahulu"
+                  className="flex flex-col items-center justify-center gap-0.5 min-h-14 px-2 py-1.5 text-xs border-t-2 border-transparent text-[var(--color-text-muted)] opacity-50 cursor-not-allowed font-medium select-none"
+                >
+                  {item.icon && (
+                    <span aria-hidden="true" className="shrink-0">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span>{item.label}</span>
+                </span>
+              ) : (
+                <a
+                  href={item.href}
+                  aria-current={item.active ? 'page' : undefined}
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate(item.id);
+                    }
+                  }}
+                  className={[
+                    'flex flex-col items-center justify-center gap-0.5 min-h-14 px-2 py-1.5 text-xs border-t-2 transition-colors',
+                    item.active
+                      ? 'border-[var(--color-accent)] text-[var(--color-accent-text)] font-semibold bg-[var(--color-accent-subtle)]/40'
+                      : 'border-transparent text-[var(--color-text-secondary)] font-medium',
+                  ].join(' ')}
+                >
+                  {item.icon && (
+                    <span aria-hidden="true" className="shrink-0">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span>{item.label}</span>
+                </a>
+              )}
             </li>
           ))}
         </ul>

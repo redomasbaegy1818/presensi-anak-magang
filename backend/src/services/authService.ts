@@ -8,6 +8,7 @@ import {
 } from '../repositories/authRepository.js';
 import {
   createParticipantWithUser,
+  deleteIncompleteParticipantRegistration,
   findDuplicateParticipantConflicts,
   findParticipantByEmailAndNimNis,
   findParticipantByUserId,
@@ -255,6 +256,35 @@ export async function logoutByToken(rawToken: string | undefined): Promise<void>
   if (!rawToken) return;
   const tokenHash = hashSessionToken(rawToken);
   await deleteSessionByTokenHash(tokenHash);
+}
+
+export async function cancelIncompleteParticipantRegistration(
+  participantId: string,
+): Promise<{ cancelled: boolean; message: string }> {
+  const outcome = await deleteIncompleteParticipantRegistration(participantId);
+
+  if (outcome.status === 'NOT_FOUND') {
+    throw AppError.notFound('Data peserta tidak ditemukan.');
+  }
+
+  if (outcome.status === 'ALREADY_REGISTERED') {
+    throw AppError.conflict(
+      'Pendaftaran tidak dapat dibatalkan karena data wajah sudah terdaftar.',
+      'FACE_ALREADY_REGISTERED',
+    );
+  }
+
+  if (outcome.status === 'HAS_ATTENDANCE') {
+    throw AppError.conflict(
+      'Pendaftaran tidak dapat dibatalkan karena sudah memiliki catatan presensi.',
+      'PARTICIPANT_HAS_ATTENDANCE',
+    );
+  }
+
+  return {
+    cancelled: true,
+    message: `Pendaftaran untuk ${outcome.fullName} telah dibatalkan.`,
+  };
 }
 
 export function buildPasswordResetUrl(rawToken: string): string {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   Badge,
@@ -122,6 +123,7 @@ const COLUMNS: TableColumn<PermissionRequestItem>[] = [
 
 export default function ParticipantPermissionsPage() {
   usePageTitle('Pengajuan Izin');
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const defaultToday = getTodayWibDateInput();
@@ -218,8 +220,54 @@ export default function ParticipantPermissionsPage() {
     [permissions, page, pageSize],
   );
 
+  const activeRejectedPermission = useMemo(
+    () =>
+      permissions.find(
+        (item) =>
+          item.status === 'REJECTED' &&
+          item.endDate >= defaultToday &&
+          !permissions.some(
+            (other) =>
+              other.id !== item.id &&
+              (other.status === 'APPROVED' || other.status === 'PENDING') &&
+              other.startDate <= item.endDate &&
+              other.endDate >= item.startDate,
+          ),
+      ) ?? null,
+    [permissions, defaultToday],
+  );
+
   return (
     <div className="space-y-6 animate-panel-enter">
+      {activeRejectedPermission && (
+        <Alert
+          tone="danger"
+          title="Pengajuan Izin Ditolak"
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/peserta/presensi')}
+            >
+              Ke Halaman Presensi
+            </Button>
+          }
+        >
+          Pengajuan{' '}
+          {activeRejectedPermission.type === 'SAKIT' ? 'sakit' : 'izin'} Anda (
+          {formatDateRangeId(
+            activeRejectedPermission.startDate,
+            activeRejectedPermission.endDate,
+          )}
+          ) ditolak, mohon melakukan presensi seperti biasa.
+          {activeRejectedPermission.adminNote && (
+            <span className="block mt-1 text-xs">
+              Catatan admin: {activeRejectedPermission.adminNote}
+            </span>
+          )}
+        </Alert>
+      )}
+
       <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] p-4 sm:p-5 space-y-4">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)]">

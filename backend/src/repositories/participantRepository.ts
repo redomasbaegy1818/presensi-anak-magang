@@ -297,6 +297,28 @@ export async function updateParticipantStatus(
   });
 }
 
+async function purgeParticipantWithoutAttendance(
+  tx: Prisma.TransactionClient,
+  participantId: string,
+  userId: string,
+) {
+  await tx.permissionRequest.deleteMany({
+    where: { participantId },
+  });
+  await tx.faceTemplate.deleteMany({
+    where: { participantId },
+  });
+  await tx.participant.delete({
+    where: { id: participantId },
+  });
+  await tx.session.deleteMany({
+    where: { userId },
+  });
+  await tx.user.delete({
+    where: { id: userId },
+  });
+}
+
 export async function deleteParticipantIfNoAttendance(participantId: string) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.participant.findUnique({
@@ -320,21 +342,47 @@ export async function deleteParticipantIfNoAttendance(participantId: string) {
       return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
     }
 
-    await tx.permissionRequest.deleteMany({
+    await purgeParticipantWithoutAttendance(tx, existing.id, existing.userId);
+
+    return {
+      status: 'DELETED' as const,
+      fullName: existing.fullName,
+      nimNis: existing.nimNis,
+    };
+  });
+}
+
+export async function deleteIncompleteParticipantRegistration(
+  participantId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.participant.findUnique({
+      where: { id: participantId },
+      select: {
+        id: true,
+        userId: true,
+        fullName: true,
+        nimNis: true,
+        faceTemplate: { select: { id: true } },
+      },
+    });
+
+    if (!existing) {
+      return { status: 'NOT_FOUND' as const };
+    }
+
+    if (existing.faceTemplate) {
+      return { status: 'ALREADY_REGISTERED' as const };
+    }
+
+    const attendanceCount = await tx.attendance.count({
       where: { participantId: existing.id },
     });
-    await tx.faceTemplate.deleteMany({
-      where: { participantId: existing.id },
-    });
-    await tx.participant.delete({
-      where: { id: existing.id },
-    });
-    await tx.session.deleteMany({
-      where: { userId: existing.userId },
-    });
-    await tx.user.delete({
-      where: { id: existing.userId },
-    });
+    if (attendanceCount > 0) {
+      return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
+    }
+
+    await purgeParticipantWithoutAttendance(tx, existing.id, existing.userId);
 
     return {
       status: 'DELETED' as const,

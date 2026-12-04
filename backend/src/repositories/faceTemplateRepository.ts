@@ -71,3 +71,25 @@ export async function getProtectedFaceTemplateForVerification(
     },
   });
 }
+
+/**
+ * Internal-only helper used during registration to detect duplicate faces across accounts.
+ */
+export async function listOtherProtectedFaceTemplates(
+  excludeParticipantId: string,
+) {
+  return prisma.faceTemplate.findMany({
+    where: {
+      participantId: { not: excludeParticipantId },
+    },
+    select: {
+      id: true,
+      participantId: true,
+      encryptedEmbedding: true,
+      encryptionIv: true,
+      encryptionAuthTag: true,
+      modelName: true,
+      embeddingDim: true,
+    },
+  });
+}

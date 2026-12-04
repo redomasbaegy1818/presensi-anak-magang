@@ -2,6 +2,7 @@ export { Alert, type AlertProps, type AlertTone } from './Alert.tsx';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge.tsx';
 export { BrandLogo, type BrandLogoProps } from './BrandLogo.tsx';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button.tsx';
+export { Combobox, type ComboboxProps } from './Combobox.tsx';
 export { DataTable, type DataTableProps, type TableColumn } from './DataTable.tsx';
 export { HelpGuideModal, type HelpGuideModalProps } from './HelpGuideModal.tsx';
 export {

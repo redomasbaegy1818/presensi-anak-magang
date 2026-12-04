@@ -109,7 +109,11 @@ export async function getParticipantTodayAttendance(
 
   const [existing, todayPermission] = await Promise.all([
     findParticipantAttendanceByDate(participant.id, wib.attendanceDate),
-    findPermissionCoveringDate(participant.id, wib.attendanceDate),
+    findPermissionCoveringDate(participant.id, wib.attendanceDate, [
+      'APPROVED',
+      'PENDING',
+      'REJECTED',
+    ]),
   ]);
 
   let nextAction: AttendanceActionType | 'COMPLETED' = 'CHECK_IN';

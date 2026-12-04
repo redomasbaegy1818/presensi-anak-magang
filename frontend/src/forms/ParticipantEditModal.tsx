@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Input, Modal, Select } from '../components/ui/index.ts';
+import { Alert, Button, Combobox, Input, Modal } from '../components/ui/index.ts';
+import { PLACEMENT_DIVISIONS } from '../constants/divisions.ts';
 import { ApiError } from '../services/apiClient.ts';
 import { updateAdminParticipant } from '../services/adminService.ts';
 import type {
   AdminParticipantUpdatePayload,
   ParticipantProfile,
 } from '../types/domain.ts';
-
-const BASE_DIVISIONS = [
-  'Teknologi Informasi',
-  'Umum & Administrasi',
-  'Keuangan',
-  'Hubungan Masyarakat',
-  'Operasional',
-];
 
 export interface ParticipantEditModalProps {
   participant: ParticipantProfile | null;
@@ -61,8 +54,11 @@ export function ParticipantEditModal({
   }, [participant]);
 
   const divisionOptions = Array.from(
-    new Set([...BASE_DIVISIONS, ...(participant ? [participant.division] : [])]),
-  ).map((d) => ({ value: d, label: d }));
+    new Set([
+      ...PLACEMENT_DIVISIONS,
+      ...(participant?.division ? [participant.division] : []),
+    ]),
+  );
 
   const handleSave = async () => {
     if (!participant) return;
@@ -176,13 +172,14 @@ export function ParticipantEditModal({
             }
             error={fieldErrors.major?.[0]}
           />
-          <Select
+          <Combobox
             label="Divisi"
             required
             disabled={submitting}
+            placeholder="Pilih atau tulis divisi..."
             value={values.division}
-            onChange={(e) =>
-              setValues((prev) => ({ ...prev, division: e.target.value }))
+            onValueChange={(value) =>
+              setValues((prev) => ({ ...prev, division: value }))
             }
             options={divisionOptions}
             error={fieldErrors.division?.[0]}
