@@ -65,7 +65,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           className="inline-block size-4 rounded-full border-2 border-current border-t-transparent animate-spin"
         />
       )}
-      <span>{children}</span>
+      {children}
     </button>
   );
 });

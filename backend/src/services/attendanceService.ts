@@ -16,6 +16,7 @@ import { findPermissionCoveringDate } from '../repositories/permissionRepository
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
 import { AppError } from '../utils/appError.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
+import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import {
   assertCheckOutWithinRules,
   evaluateAttendanceOfficeLocation,
@@ -399,5 +400,6 @@ export async function getParticipantAttendanceHistory(
     verificationStatus: row.verificationStatus,
     isCorrected: row.isCorrected,
     notes: row.notes ?? undefined,
+    permissionType: getApprovedPermissionKind(row.status, row.notes),
   }));
 }

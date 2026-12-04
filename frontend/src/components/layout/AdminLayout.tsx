@@ -9,6 +9,7 @@ export interface AdminLayoutProps {
   onNavigate?: (id: string) => void;
   userName?: string;
   onLogout?: () => void;
+  topbarRightSlot?: ReactNode;
   children: ReactNode;
 }
 
@@ -33,6 +34,7 @@ export function AdminLayout({
   onNavigate,
   userName = 'Admin Kantor',
   onLogout,
+  topbarRightSlot,
   children,
 }: AdminLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -63,6 +65,7 @@ export function AdminLayout({
         collapsed={sidebarCollapsed}
         userName={userName}
         userRoleLabel="Administrator"
+        onLogout={onLogout}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
@@ -75,7 +78,7 @@ export function AdminLayout({
           onSidebarToggle={handleToggleSidebar}
           sidebarCollapsed={sidebarCollapsed}
           onHelpClick={() => setHelpOpen(true)}
-          onLogout={onLogout}
+          rightSlot={topbarRightSlot}
         />
 
         <main

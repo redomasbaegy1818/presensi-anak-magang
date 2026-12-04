@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
+import { Button } from '../ui/Button.tsx';
+import { IconLogout } from '../ui/Icons.tsx';
 import { UserAvatar } from '../ui/UserAvatar.tsx';
 
 export interface NavItem {
@@ -18,6 +20,7 @@ export interface SidebarProps {
   collapsed?: boolean;
   userName?: string;
   userRoleLabel?: string;
+  onLogout?: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -30,6 +33,7 @@ export function Sidebar({
   collapsed = false,
   userName,
   userRoleLabel,
+  onLogout,
   mobileOpen = false,
   onCloseMobile,
 }: SidebarProps) {
@@ -118,40 +122,72 @@ export function Sidebar({
         </ul>
       </nav>
 
-      {(userName || userRoleLabel) && (
+      {(userName || userRoleLabel || onLogout) && (
         <div
           className={[
             'border-t border-[var(--color-border)] p-3 shrink-0',
-            isCollapsed ? 'flex justify-center' : '',
+            isCollapsed ? 'flex flex-col items-center gap-2' : 'space-y-2.5',
           ].join(' ')}
-          title={
-            isCollapsed
-              ? `${userName ?? ''}${userName && userRoleLabel ? ' · ' : ''}${userRoleLabel ?? ''}`
-              : undefined
-          }
         >
-          <div
-            className={[
-              'flex items-center min-w-0',
-              isCollapsed ? 'justify-center' : 'gap-2.5',
-            ].join(' ')}
-          >
-            <UserAvatar name={userName} size="sm" />
-            {!isCollapsed && (
-              <div className="min-w-0 leading-tight">
-                {userName && (
-                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-                    {userName}
-                  </p>
-                )}
-                {userRoleLabel && (
-                  <p className="text-xs text-[var(--color-text-muted)] truncate">
-                    {userRoleLabel}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          {(userName || userRoleLabel) && (
+            <div
+              title={
+                isCollapsed
+                  ? `${userName ?? ''}${userName && userRoleLabel ? ' · ' : ''}${userRoleLabel ?? ''}`
+                  : undefined
+              }
+              className={[
+                'flex items-center min-w-0',
+                isCollapsed ? 'justify-center' : 'gap-2.5',
+              ].join(' ')}
+            >
+              <UserAvatar name={userName} size="sm" />
+              {!isCollapsed && (
+                <div className="min-w-0 leading-tight">
+                  {userName && (
+                    <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
+                      {userName}
+                    </p>
+                  )}
+                  {userRoleLabel && (
+                    <p className="text-xs text-[var(--color-text-muted)] truncate">
+                      {userRoleLabel}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {onLogout &&
+            (isCollapsed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onCloseMobile?.();
+                  onLogout();
+                }}
+                aria-label="Keluar"
+                title="Keluar"
+                className="inline-flex size-8 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-white text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
+              >
+                <IconLogout className="size-3.5" />
+              </button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                className="!min-h-8 !px-3 !py-1 text-xs"
+                onClick={() => {
+                  onCloseMobile?.();
+                  onLogout();
+                }}
+              >
+                <IconLogout className="size-3.5" />
+                <span>Keluar</span>
+              </Button>
+            ))}
         </div>
       )}
     </div>

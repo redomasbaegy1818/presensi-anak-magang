@@ -6,6 +6,7 @@ import {
   listAttendancesForAdmin,
 } from '../repositories/attendanceRepository.js';
 import { AppError } from '../utils/appError.js';
+import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import type {
   AdminAttendanceQuery,
   AdminCorrectAttendanceInput,
@@ -51,6 +52,8 @@ export async function getAdminAttendanceList(query: AdminAttendanceQuery) {
       status: item.status,
       verificationStatus: item.verificationStatus,
       isCorrected: item.isCorrected,
+      notes: item.notes ?? undefined,
+      permissionType: getApprovedPermissionKind(item.status, item.notes),
       correctionCount: item._count.correctionLogs,
       hasCheckInEvidence: item.evidences.some((e) => e.type === 'CHECK_IN'),
       hasCheckOutEvidence: item.evidences.some((e) => e.type === 'CHECK_OUT'),
@@ -93,6 +96,7 @@ export async function getAdminAttendanceDetail(id: string) {
       verificationStatus: detail.verificationStatus,
       isCorrected: detail.isCorrected,
       notes: detail.notes,
+      permissionType: getApprovedPermissionKind(detail.status, detail.notes),
       evidences: detail.evidences.map((e) => ({
         id: e.id,
         type: e.type,

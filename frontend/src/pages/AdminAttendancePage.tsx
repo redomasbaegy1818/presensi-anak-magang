@@ -31,6 +31,7 @@ import type {
   AttendanceStatus,
 } from '../types/domain.ts';
 import {
+  formatAttendanceDisplay,
   formatAttendanceStatus,
   formatDateTimeWib,
   formatTanggalId,
@@ -319,31 +320,24 @@ export default function AdminAttendancePage() {
     {
       key: 'status',
       header: 'Status',
-      render: (row) => (
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge
-              tone={
-                row.status === 'PRESENT'
-                  ? 'success'
-                  : row.status === 'LATE'
-                    ? 'warning'
-                    : 'danger'
-              }
-            >
-              {formatAttendanceStatus(row.status)}
-            </Badge>
-            {row.isOutsideLocation && (
-              <Badge tone="danger">Di Luar Lokasi</Badge>
+      render: (row) => {
+        const display = formatAttendanceDisplay(row);
+        return (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone={display.tone}>{display.label}</Badge>
+              {row.isOutsideLocation && (
+                <Badge tone="danger">Di Luar Lokasi</Badge>
+              )}
+            </div>
+            {row.isCorrected && (
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Dikoreksi ({row.correctionCount}x)
+              </p>
             )}
           </div>
-          {row.isCorrected && (
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Dikoreksi ({row.correctionCount}x)
-            </p>
-          )}
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'actions',

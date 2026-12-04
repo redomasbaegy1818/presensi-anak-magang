@@ -167,6 +167,7 @@ export default function AdminPermissionsPage() {
         message: result.message,
       });
       setReviewTarget(null);
+      window.dispatchEvent(new Event('mp:admin-notifications-refresh'));
       await loadPermissions();
     } catch (err) {
       setReviewError(

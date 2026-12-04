@@ -5,6 +5,11 @@ import { env } from '../config/env.js';
 import { findAttendanceReportSource } from '../repositories/attendanceRepository.js';
 import { findParticipantById } from '../repositories/participantRepository.js';
 import { AppError } from '../utils/appError.js';
+import {
+  formatAttendanceDisplayStatus,
+  getApprovedPermissionKind,
+  type ApprovedPermissionKind,
+} from '../utils/attendanceStatusLabel.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
 import type { AdminReportQuery } from '../validation/adminSchemas.js';
 
@@ -19,6 +24,7 @@ export interface ReportGroupedRow {
   expectedDays: number;
   presentCount: number;
   lateCount: number;
+  excusedCount: number;
   absentCount: number;
   totalAttendance: number;
   totalRecords: number;
@@ -41,6 +47,8 @@ export interface ReportDetailRow {
   isOutsideLocation: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
+  notes: string | null;
+  permissionType: ApprovedPermissionKind | null;
 }
 
 export interface AdminAttendanceReportResponse {
@@ -57,6 +65,7 @@ export interface AdminAttendanceReportResponse {
     totalAttendance: number;
     presentCount: number;
     lateCount: number;
+    excusedCount: number;
     absentCount: number;
     outsideLocationCount: number;
     uniqueParticipants: number;
@@ -321,6 +330,27 @@ function computePercentage(
   return Math.min(100, roundOneDecimal((totalAttendance / denominator) * 100));
 }
 
+function summarizeDetailRows(rows: ReportDetailRow[]) {
+  let presentCount = 0;
+  let lateCount = 0;
+  let excusedCount = 0;
+  let absentCount = 0;
+  for (const r of rows) {
+    if (r.status === 'PRESENT') presentCount += 1;
+    else if (r.status === 'LATE') lateCount += 1;
+    else if (r.permissionType) excusedCount += 1;
+    else absentCount += 1;
+  }
+  return {
+    presentCount,
+    lateCount,
+    excusedCount,
+    absentCount,
+    totalAttendance: presentCount + lateCount,
+    totalRecords: rows.length,
+  };
+}
+
 export async function getAdminAttendanceReport(
   query: AdminReportQuery,
 ): Promise<AdminAttendanceReportResponse> {
@@ -376,6 +406,8 @@ export async function getAdminAttendanceReport(
       row.checkInOutsideLocation || row.checkOutOutsideLocation,
     status: row.status,
     isCorrected: row.isCorrected,
+    notes: row.notes,
+    permissionType: getApprovedPermissionKind(row.status, row.notes),
   }));
 
   const effectiveEnd = computeEffectiveEnd(startDate, endDate, todayStr);
@@ -390,14 +422,18 @@ export async function getAdminAttendanceReport(
     return pStart <= endDate && pEnd >= startDate;
   });
 
-  const presentCount = detailRows.filter((r) => r.status === 'PRESENT').length;
-  const lateCount = detailRows.filter((r) => r.status === 'LATE').length;
-  const absentCount = detailRows.filter((r) => r.status === 'ABSENT').length;
+  const overallCounts = summarizeDetailRows(detailRows);
+  const {
+    presentCount,
+    lateCount,
+    excusedCount,
+    absentCount,
+    totalAttendance,
+    totalRecords,
+  } = overallCounts;
   const outsideLocationCount = detailRows.filter(
     (r) => r.isOutsideLocation,
   ).length;
-  const totalAttendance = presentCount + lateCount;
-  const totalRecords = detailRows.length;
 
   let totalExpectedSlots = 0;
   if (statusFilter === 'ALL') {
@@ -423,11 +459,7 @@ export async function getAdminAttendanceReport(
 
     for (const p of relevantParticipants) {
       const rows = byParticipant.get(p.id) ?? [];
-      const pPresent = rows.filter((r) => r.status === 'PRESENT').length;
-      const pLate = rows.filter((r) => r.status === 'LATE').length;
-      const pAbsent = rows.filter((r) => r.status === 'ABSENT').length;
-      const pTotalAtt = pPresent + pLate;
-      const pTotalRec = rows.length;
+      const counts = summarizeDetailRows(rows);
       const expectedDays =
         statusFilter === 'ALL'
           ? countWeekdaysInOverlap(
@@ -436,7 +468,7 @@ export async function getAdminAttendanceReport(
               toIsoDateStr(p.internshipStartDate),
               toIsoDateStr(p.internshipEndDate),
             )
-          : pTotalRec;
+          : counts.totalRecords;
 
       groupedRows.push({
         key: p.id,
@@ -444,14 +476,15 @@ export async function getAdminAttendanceReport(
         secondaryLabel: `${p.nimNis} • ${p.division}`,
         participantCount: 1,
         expectedDays,
-        presentCount: pPresent,
-        lateCount: pLate,
-        absentCount: pAbsent,
-        totalAttendance: pTotalAtt,
-        totalRecords: pTotalRec,
+        presentCount: counts.presentCount,
+        lateCount: counts.lateCount,
+        excusedCount: counts.excusedCount,
+        absentCount: counts.absentCount,
+        totalAttendance: counts.totalAttendance,
+        totalRecords: counts.totalRecords,
         attendancePercentage: computePercentage(
-          pTotalAtt,
-          pTotalRec,
+          counts.totalAttendance,
+          counts.totalRecords,
           expectedDays,
           statusFilter,
         ),
@@ -521,15 +554,11 @@ export async function getAdminAttendanceReport(
     );
 
     for (const bucket of sortedBuckets) {
-      const pPresent = bucket.rows.filter((r) => r.status === 'PRESENT').length;
-      const pLate = bucket.rows.filter((r) => r.status === 'LATE').length;
-      const pAbsent = bucket.rows.filter((r) => r.status === 'ABSENT').length;
-      const pTotalAtt = pPresent + pLate;
-      const pTotalRec = bucket.rows.length;
+      const counts = summarizeDetailRows(bucket.rows);
       const uniqueInBucket = new Set(bucket.rows.map((r) => r.participantId))
         .size;
 
-      let expectedDays = pTotalRec;
+      let expectedDays = counts.totalRecords;
       if (statusFilter === 'ALL') {
         const effectiveBucketEnd = computeEffectiveEnd(
           bucket.bucketStart,
@@ -554,14 +583,15 @@ export async function getAdminAttendanceReport(
         secondaryLabel: bucket.secondaryLabel,
         participantCount: uniqueInBucket,
         expectedDays,
-        presentCount: pPresent,
-        lateCount: pLate,
-        absentCount: pAbsent,
-        totalAttendance: pTotalAtt,
-        totalRecords: pTotalRec,
+        presentCount: counts.presentCount,
+        lateCount: counts.lateCount,
+        excusedCount: counts.excusedCount,
+        absentCount: counts.absentCount,
+        totalAttendance: counts.totalAttendance,
+        totalRecords: counts.totalRecords,
         attendancePercentage: computePercentage(
-          pTotalAtt,
-          pTotalRec,
+          counts.totalAttendance,
+          counts.totalRecords,
           expectedDays,
           statusFilter,
         ),
@@ -583,6 +613,7 @@ export async function getAdminAttendanceReport(
       totalAttendance,
       presentCount,
       lateCount,
+      excusedCount,
       absentCount,
       outsideLocationCount,
       uniqueParticipants: attendedParticipantIds.size,
@@ -683,6 +714,7 @@ async function generateExcelBuffer(
   summarySheet.addRow(['Total Kehadiran (Hadir + Terlambat)', report.summary.totalAttendance]);
   summarySheet.addRow(['Hadir Tepat Waktu', report.summary.presentCount]);
   summarySheet.addRow(['Terlambat', report.summary.lateCount]);
+  summarySheet.addRow(['Izin / Sakit', report.summary.excusedCount]);
   summarySheet.addRow(['Tidak Hadir', report.summary.absentCount]);
   summarySheet.addRow(['Presensi Di Luar Lokasi', report.summary.outsideLocationCount]);
   summarySheet.addRow(['Total Catatan Presensi', report.summary.totalRecords]);
@@ -700,6 +732,7 @@ async function generateExcelBuffer(
     groupSecondaryLabel,
     'Hadir',
     'Terlambat',
+    'Izin / Sakit',
     'Tidak Hadir',
     'Total Kehadiran',
     'Persentase (%)',
@@ -714,7 +747,7 @@ async function generateExcelBuffer(
   });
 
   if (report.groupedRows.length === 0) {
-    summarySheet.addRow(['—', 'Tidak ada data rekapitulasi yang sesuai filter.', '', 0, 0, 0, 0, '0%']);
+    summarySheet.addRow(['—', 'Tidak ada data rekapitulasi yang sesuai filter.', '', 0, 0, 0, 0, 0, '0%']);
   } else {
     report.groupedRows.forEach((row, index) => {
       summarySheet.addRow([
@@ -723,6 +756,7 @@ async function generateExcelBuffer(
         sanitizeSpreadsheetCell(row.secondaryLabel),
         row.presentCount,
         row.lateCount,
+        row.excusedCount,
         row.absentCount,
         row.totalAttendance,
         `${row.attendancePercentage}%`,
@@ -736,6 +770,7 @@ async function generateExcelBuffer(
     { width: 28 },
     { width: 12 },
     { width: 12 },
+    { width: 14 },
     { width: 14 },
     { width: 18 },
     { width: 16 },
@@ -754,6 +789,7 @@ async function generateExcelBuffer(
     'Status',
     'Lokasi',
     'Koreksi Admin',
+    'Keterangan',
   ]);
   detailHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   detailHeader.eachCell((cell) => {
@@ -776,6 +812,7 @@ async function generateExcelBuffer(
       '—',
       '—',
       '—',
+      '—',
     ]);
   } else {
     report.detailRows.forEach((row, index) => {
@@ -787,9 +824,10 @@ async function generateExcelBuffer(
         sanitizeSpreadsheetCell(row.division),
         formatWibTime(row.checkInAt),
         formatWibTime(row.checkOutAt),
-        formatStatusLabel(row.status),
+        formatAttendanceDisplayStatus(row.status, row.notes),
         formatLocationReportLabel(row),
         row.isCorrected ? 'Ya' : 'Tidak',
+        sanitizeSpreadsheetCell(row.notes ?? '—'),
       ]);
     });
   }
@@ -805,6 +843,7 @@ async function generateExcelBuffer(
     { width: 15 },
     { width: 26 },
     { width: 15 },
+    { width: 32 },
   ];
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
@@ -952,7 +991,7 @@ async function generatePdfBuffer(
 
     doc.moveDown(0.75);
 
-    const summaryText = `Total Kehadiran: ${report.summary.totalAttendance}  |  Hadir: ${report.summary.presentCount}  |  Terlambat: ${report.summary.lateCount}  |  Tidak Hadir: ${report.summary.absentCount}  |  Di Luar Lokasi: ${report.summary.outsideLocationCount}  |  Kehadiran: ${report.summary.attendancePercentage}%`;
+    const summaryText = `Total Kehadiran: ${report.summary.totalAttendance}  |  Hadir: ${report.summary.presentCount}  |  Terlambat: ${report.summary.lateCount}  |  Izin/Sakit: ${report.summary.excusedCount}  |  Tidak Hadir: ${report.summary.absentCount}  |  Di Luar Lokasi: ${report.summary.outsideLocationCount}  |  Kehadiran: ${report.summary.attendancePercentage}%`;
     doc
       .font('Helvetica-Bold')
       .fontSize(9.5)
@@ -975,17 +1014,18 @@ async function generatePdfBuffer(
           report.filters.reportType === 'participant'
             ? 'Nama Peserta'
             : 'Periode',
-        width: 210,
+        width: 190,
       },
       {
         header:
           report.filters.reportType === 'participant'
             ? 'NIM/NIS & Divisi'
             : 'Cakupan',
-        width: 198,
+        width: 176,
       },
       { header: 'Hadir', width: 65, align: 'right' },
       { header: 'Terlambat', width: 68, align: 'right' },
+      { header: 'Izin', width: 42, align: 'right' },
       { header: 'Absen', width: 60, align: 'right' },
       { header: 'Total Hadir', width: 72, align: 'right' },
       { header: 'Persentase', width: 65, align: 'right' },
@@ -997,6 +1037,7 @@ async function generatePdfBuffer(
       row.secondaryLabel,
       String(row.presentCount),
       String(row.lateCount),
+      String(row.excusedCount),
       String(row.absentCount),
       String(row.totalAttendance),
       `${row.attendancePercentage}%`,
@@ -1028,19 +1069,20 @@ async function generatePdfBuffer(
       { header: 'Status', width: 100 },
     ];
 
-    const detailTableRows = report.detailRows.map((row, idx) => [
-      String(idx + 1),
-      formatDateShort(row.attendanceDate),
-      row.participantName,
-      row.nimNis,
-      row.division,
-      formatWibTime(row.checkInAt),
-      formatWibTime(row.checkOutAt),
-      formatLocationReportLabel(row),
-      row.isCorrected
-        ? `${formatStatusLabel(row.status)} (Koreksi)`
-        : formatStatusLabel(row.status),
-    ]);
+    const detailTableRows = report.detailRows.map((row, idx) => {
+      const statusText = formatAttendanceDisplayStatus(row.status, row.notes);
+      return [
+        String(idx + 1),
+        formatDateShort(row.attendanceDate),
+        row.participantName,
+        row.nimNis,
+        row.division,
+        formatWibTime(row.checkInAt),
+        formatWibTime(row.checkOutAt),
+        formatLocationReportLabel(row),
+        row.isCorrected ? `${statusText} (Koreksi)` : statusText,
+      ];
+    });
 
     drawPdfTable(
       doc,

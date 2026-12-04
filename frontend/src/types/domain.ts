@@ -120,6 +120,8 @@ export interface AdminAttendanceListItem extends AttendanceRecordItem {
   checkOutDistanceMeters: number | null;
   checkOutOutsideLocation: boolean;
   isOutsideLocation: boolean;
+  notes?: string;
+  permissionType?: ApprovedPermissionKind | null;
 }
 
 export interface AdminAttendanceListResponse {
@@ -170,6 +172,7 @@ export interface AdminAttendanceDetailRecord {
   verificationStatus: VerificationStatus;
   isCorrected: boolean;
   notes: string | null;
+  permissionType?: ApprovedPermissionKind | null;
   evidences: {
     id: string;
     type: 'CHECK_IN' | 'CHECK_OUT';
@@ -188,6 +191,8 @@ export interface AdminCorrectAttendancePayload {
 export type ParticipantStatus = 'ACTIVE' | 'INACTIVE';
 
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT';
+
+export type ApprovedPermissionKind = 'IZIN' | 'SAKIT';
 
 export type VerificationStatus = 'VERIFIED' | 'FAILED' | 'MANUAL_OVERRIDE';
 
@@ -227,6 +232,7 @@ export interface AttendanceRecordItem {
   verificationStatus: VerificationStatus;
   isCorrected: boolean;
   notes?: string;
+  permissionType?: ApprovedPermissionKind | null;
 }
 
 export interface AttendanceSettingsData {
@@ -430,6 +436,7 @@ export interface ReportGroupedRow {
   expectedDays: number;
   presentCount: number;
   lateCount: number;
+  excusedCount?: number;
   absentCount: number;
   totalAttendance: number;
   totalRecords: number;
@@ -452,6 +459,8 @@ export interface ReportDetailRow {
   isOutsideLocation: boolean;
   status: AttendanceStatus;
   isCorrected: boolean;
+  notes?: string | null;
+  permissionType?: ApprovedPermissionKind | null;
 }
 
 export interface AdminAttendanceReportResponse {
@@ -468,6 +477,7 @@ export interface AdminAttendanceReportResponse {
     totalAttendance: number;
     presentCount: number;
     lateCount: number;
+    excusedCount?: number;
     absentCount: number;
     outsideLocationCount: number;
     uniqueParticipants: number;

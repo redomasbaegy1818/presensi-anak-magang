@@ -25,7 +25,7 @@ import type {
   AttendanceRecordItem,
 } from '../types/domain.ts';
 import {
-  formatAttendanceStatus,
+  formatAttendanceDisplay,
   formatTanggalId,
   formatWaktuWib,
 } from '../utils/formatDate.ts';
@@ -71,29 +71,22 @@ const RECENT_COLUMNS: TableColumn<AttendanceRecordItem>[] = [
   {
     key: 'status',
     header: 'Status',
-    render: (row) => (
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge
-          tone={
-            row.status === 'PRESENT'
-              ? 'success'
-              : row.status === 'LATE'
-                ? 'warning'
-                : 'danger'
-          }
-        >
-          {formatAttendanceStatus(row.status)}
-        </Badge>
-        {row.isOutsideLocation && (
-          <Badge tone="danger">Di Luar Lokasi</Badge>
-        )}
-        {row.isCorrected && (
-          <span className="text-xs text-[var(--color-text-muted)]">
-            (Koreksi)
-          </span>
-        )}
-      </div>
-    ),
+    render: (row) => {
+      const display = formatAttendanceDisplay(row);
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={display.tone}>{display.label}</Badge>
+          {row.isOutsideLocation && (
+            <Badge tone="danger">Di Luar Lokasi</Badge>
+          )}
+          {row.isCorrected && (
+            <span className="text-xs text-[var(--color-text-muted)]">
+              (Koreksi)
+            </span>
+          )}
+        </div>
+      );
+    },
   },
 ];
 

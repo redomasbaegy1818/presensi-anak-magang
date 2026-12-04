@@ -32,7 +32,7 @@ import type {
   ReportType,
 } from '../types/domain.ts';
 import {
-  formatAttendanceStatus,
+  formatAttendanceDisplay,
   formatDateTimeWib,
   formatTanggalId,
   formatWaktuWib,
@@ -86,19 +86,6 @@ function getDefaultDatesForType(type: ReportType): {
     return { startDate, endDate: lastDay.toISOString().slice(0, 10) };
   }
   return { startDate: `${today.slice(0, 7)}-01`, endDate: today };
-}
-
-function getAttendanceStatusBadgeVariant(
-  status: AttendanceStatus,
-): 'success' | 'warning' | 'danger' {
-  switch (status) {
-    case 'PRESENT':
-      return 'success';
-    case 'LATE':
-      return 'warning';
-    case 'ABSENT':
-      return 'danger';
-  }
 }
 
 export default function AdminReportsPage() {
@@ -322,6 +309,16 @@ export default function AdminReportsPage() {
         ),
       },
       {
+        key: 'excusedCount',
+        header: 'Izin / Sakit',
+        align: 'right',
+        render: (row) => (
+          <span className="tabular-nums text-[var(--color-info)]">
+            {row.excusedCount ?? 0}
+          </span>
+        ),
+      },
+      {
         key: 'absentCount',
         header: 'Tidak Hadir',
         align: 'right',
@@ -429,18 +426,19 @@ export default function AdminReportsPage() {
       {
         key: 'status',
         header: 'Status',
-        render: (row) => (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge tone={getAttendanceStatusBadgeVariant(row.status)}>
-              {formatAttendanceStatus(row.status)}
-            </Badge>
-            {row.isCorrected && (
-              <span className="text-xs text-[var(--color-text-muted)]">
-                (Koreksi)
-              </span>
-            )}
-          </div>
-        ),
+        render: (row) => {
+          const display = formatAttendanceDisplay(row);
+          return (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Badge tone={display.tone}>{display.label}</Badge>
+              {row.isCorrected && (
+                <span className="text-xs text-[var(--color-text-muted)]">
+                  (Koreksi)
+                </span>
+              )}
+            </div>
+          );
+        },
       },
     ],
     [],
@@ -634,8 +632,8 @@ export default function AdminReportsPage() {
             aria-label="Ringkasan statistik laporan"
             className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-[var(--shadow-sm)] px-4 py-3.5 space-y-3"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-border)]">
-              <div className="pt-2 sm:pt-0">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--color-border)]">
+              <div className="pt-2 lg:pt-0">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Total Kehadiran
                 </p>
@@ -649,7 +647,7 @@ export default function AdminReportsPage() {
                     : ''}
                 </p>
               </div>
-              <div className="pt-2 sm:pt-0 sm:pl-4">
+              <div className="pt-2 lg:pt-0 lg:pl-4">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Hadir Tepat Waktu
                 </p>
@@ -657,7 +655,7 @@ export default function AdminReportsPage() {
                   {report.summary.presentCount}
                 </p>
               </div>
-              <div className="pt-2 sm:pt-0 sm:pl-4">
+              <div className="pt-2 lg:pt-0 lg:pl-4">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Terlambat
                 </p>
@@ -665,7 +663,15 @@ export default function AdminReportsPage() {
                   {report.summary.lateCount}
                 </p>
               </div>
-              <div className="pt-2 sm:pt-0 sm:pl-4">
+              <div className="pt-2 lg:pt-0 lg:pl-4">
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Izin / Sakit
+                </p>
+                <p className="text-lg font-semibold tabular-nums text-[var(--color-info)]">
+                  {report.summary.excusedCount ?? 0}
+                </p>
+              </div>
+              <div className="pt-2 lg:pt-0 lg:pl-4">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Tidak Hadir
                 </p>
@@ -673,7 +679,7 @@ export default function AdminReportsPage() {
                   {report.summary.absentCount}
                 </p>
               </div>
-              <div className="pt-2 sm:pt-0 sm:pl-4 col-span-2 sm:col-span-1">
+              <div className="pt-2 lg:pt-0 lg:pl-4">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Persentase Kehadiran
                 </p>

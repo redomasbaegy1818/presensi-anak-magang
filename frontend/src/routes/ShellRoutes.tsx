@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AdminLayout,
+  AdminNotificationBell,
   ParticipantLayout,
   type NavItem,
 } from '../components/layout/index.ts';
@@ -165,6 +166,7 @@ export function AdminShellRoute() {
       pageTitle={getAdminPageTitle(pathname)}
       navItems={navItems}
       userName={user?.username || user?.email || 'Admin Kantor'}
+      topbarRightSlot={<AdminNotificationBell />}
       onNavigate={(id) => {
         const target = ADMIN_NAV_CONFIG.find((item) => item.id === id);
         if (target) navigate(target.href);

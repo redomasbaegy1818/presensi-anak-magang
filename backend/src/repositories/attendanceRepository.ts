@@ -324,6 +324,7 @@ export async function listAttendancesForAdmin(
         status: true,
         verificationStatus: true,
         isCorrected: true,
+        notes: true,
         participant: {
           select: {
             fullName: true,
@@ -495,6 +496,7 @@ export async function findAttendanceReportSource(
           status: true,
           verificationStatus: true,
           isCorrected: true,
+          notes: true,
           participant: {
             select: {
               id: true,

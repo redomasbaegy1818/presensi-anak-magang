@@ -50,14 +50,15 @@ export function ParticipantLayout({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setHelpOpen(true)}
+              aria-label="Panduan"
+              title="Panduan"
+              className="inline-flex size-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
             >
-              <IconHelpCircle className="size-4" />
-              <span className="hidden sm:inline">Panduan</span>
-            </Button>
+              <IconHelpCircle className="size-4.5" />
+            </button>
             {participantName && (
               <div className="hidden sm:flex items-center gap-2">
                 <UserAvatar name={participantName} size="sm" />

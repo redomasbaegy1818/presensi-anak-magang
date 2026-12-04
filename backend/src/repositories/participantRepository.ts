@@ -225,6 +225,7 @@ export async function findParticipantDetailForAdmin(id: string) {
           status: true,
           verificationStatus: true,
           isCorrected: true,
+          notes: true,
         },
       },
     },

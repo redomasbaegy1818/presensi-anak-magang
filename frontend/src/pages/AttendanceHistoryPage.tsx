@@ -24,7 +24,7 @@ import type {
   ReportExportFormat,
 } from '../types/domain.ts';
 import {
-  formatAttendanceStatus,
+  formatAttendanceDisplay,
   formatTanggalId,
   formatWaktuWib,
 } from '../utils/formatDate.ts';
@@ -71,26 +71,26 @@ const COLUMNS: TableColumn<AttendanceRecordItem>[] = [
   {
     key: 'status',
     header: 'Status',
-    render: (row) => (
-      <div className="flex items-center gap-1.5">
-        <Badge
-          tone={
-            row.status === 'PRESENT'
-              ? 'success'
-              : row.status === 'LATE'
-                ? 'warning'
-                : 'danger'
-          }
-        >
-          {formatAttendanceStatus(row.status)}
-        </Badge>
-        {row.isCorrected && (
-          <span className="text-xs text-[var(--color-text-muted)]">
-            (Koreksi)
-          </span>
-        )}
-      </div>
-    ),
+    render: (row) => {
+      const display = formatAttendanceDisplay(row);
+      return (
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Badge tone={display.tone}>{display.label}</Badge>
+            {row.isCorrected && (
+              <span className="text-xs text-[var(--color-text-muted)]">
+                (Koreksi)
+              </span>
+            )}
+          </div>
+          {display.tone === 'info' && row.notes && (
+            <p className="text-xs text-[var(--color-text-muted)] line-clamp-1">
+              {row.notes}
+            </p>
+          )}
+        </div>
+      );
+    },
   },
 ];
 

@@ -7,6 +7,7 @@ export { HelpGuideModal, type HelpGuideModalProps } from './HelpGuideModal.tsx';
 export {
   IconAlertCircle,
   IconBarChart,
+  IconBell,
   IconBrandMark,
   IconCamera,
   IconCheckCircle,

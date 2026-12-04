@@ -2,6 +2,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
 import { getWibDateTimeParts } from '../utils/dateWib.js';
+import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import { toPublicAttendanceRules } from './attendanceRules.js';
 
 export async function getAdminOverviewSummary(now: Date = new Date()) {
@@ -72,6 +73,7 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
         status: true,
         verificationStatus: true,
         isCorrected: true,
+        notes: true,
         participant: {
           select: {
             fullName: true,
@@ -139,6 +141,8 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
       status: row.status,
       verificationStatus: row.verificationStatus,
       isCorrected: row.isCorrected,
+      notes: row.notes ?? undefined,
+      permissionType: getApprovedPermissionKind(row.status, row.notes),
     })),
     recentPermissions: recentPermissions.map((item) => ({
       id: item.id,

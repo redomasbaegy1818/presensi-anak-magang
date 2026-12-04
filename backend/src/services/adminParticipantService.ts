@@ -11,6 +11,7 @@ import {
 } from '../repositories/participantRepository.js';
 import { createPasswordResetToken } from '../repositories/passwordResetRepository.js';
 import { AppError } from '../utils/appError.js';
+import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import { createSessionTokenPair } from '../utils/crypto.js';
 import { normalizePhone } from '../validation/authSchemas.js';
 import type {
@@ -93,6 +94,8 @@ export async function getAdminParticipantDetail(id: string) {
       status: a.status,
       verificationStatus: a.verificationStatus,
       isCorrected: a.isCorrected,
+      notes: a.notes ?? undefined,
+      permissionType: getApprovedPermissionKind(a.status, a.notes),
     })),
   };
 }

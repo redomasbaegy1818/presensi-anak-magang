@@ -46,6 +46,48 @@ export function formatParticipantStatus(status: 'ACTIVE' | 'INACTIVE'): string {
   return status === 'ACTIVE' ? 'Aktif' : 'Nonaktif';
 }
 
+export type ApprovedPermissionKind = 'IZIN' | 'SAKIT';
+
+export function getApprovedPermissionKind(
+  status: 'PRESENT' | 'LATE' | 'ABSENT',
+  notes?: string | null,
+  permissionType?: ApprovedPermissionKind | null,
+): ApprovedPermissionKind | null {
+  if (status !== 'ABSENT') return null;
+  if (permissionType) return permissionType;
+  if (!notes) return null;
+  const normalized = notes.trim().toLowerCase();
+  if (normalized.startsWith('sakit disetujui')) return 'SAKIT';
+  if (normalized.startsWith('izin disetujui')) return 'IZIN';
+  return null;
+}
+
+export function formatAttendanceDisplay(row: {
+  status: 'PRESENT' | 'LATE' | 'ABSENT';
+  notes?: string | null;
+  permissionType?: ApprovedPermissionKind | null;
+}): {
+  label: string;
+  tone: 'success' | 'warning' | 'danger' | 'info';
+} {
+  switch (row.status) {
+    case 'PRESENT':
+      return { label: 'Hadir', tone: 'success' };
+    case 'LATE':
+      return { label: 'Terlambat', tone: 'warning' };
+    case 'ABSENT': {
+      const perm = getApprovedPermissionKind(
+        row.status,
+        row.notes,
+        row.permissionType,
+      );
+      if (perm === 'SAKIT') return { label: 'Sakit', tone: 'info' };
+      if (perm === 'IZIN') return { label: 'Izin', tone: 'info' };
+      return { label: 'Tidak Hadir', tone: 'danger' };
+    }
+  }
+}
+
 export function formatAttendanceStatus(
   status: 'PRESENT' | 'LATE' | 'ABSENT',
 ): string {
