@@ -7,6 +7,7 @@ import {
 import { env } from '../config/env.js';
 import {
   createCheckInAttendance,
+  findMissedCheckOutDates,
   findParticipantAttendanceByDate,
   listParticipantAttendanceHistory,
   recordCheckOutAttendance,
@@ -15,7 +16,7 @@ import { findParticipantById } from '../repositories/participantRepository.js';
 import { findPermissionCoveringDate } from '../repositories/permissionRepository.js';
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
 import { AppError } from '../utils/appError.js';
-import { getWibDateTimeParts } from '../utils/dateWib.js';
+import { getWibDateTimeParts, parseHhMmToMinutes } from '../utils/dateWib.js';
 import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import {
   assertCheckOutWithinRules,
@@ -29,9 +30,14 @@ import {
   savePrivateEvidenceFile,
 } from './evidenceStorageService.js';
 import {
-  verifyParticipantFaceInternal,
+  matchEmbeddingWithParticipantTemplate,
   type FaceVerificationState,
 } from './faceVerificationService.js';
+import {
+  consumeLivenessChallenge,
+  evaluateLivenessFrames,
+  type LivenessFrame,
+} from './livenessService.js';
 
 export type AttendanceActionType = 'CHECK_IN' | 'CHECK_OUT';
 
@@ -67,6 +73,11 @@ export interface TodayAttendanceSummary {
     startDate: string;
     endDate: string;
   } | null;
+  checkoutReminder: {
+    dueToday: boolean;
+    checkOutEndTime: string;
+    missedDates: string[];
+  };
 }
 
 export interface AttendanceMarkResult {
@@ -107,14 +118,24 @@ export async function getParticipantTodayAttendance(
   const endStr = toDateOnlyString(participant.internshipEndDate);
   const withinInternshipPeriod = wib.dateStr >= startStr && wib.dateStr <= endStr;
 
-  const [existing, todayPermission] = await Promise.all([
+  const [existing, todayPermission, missedCheckoutDates] = await Promise.all([
     findParticipantAttendanceByDate(participant.id, wib.attendanceDate),
     findPermissionCoveringDate(participant.id, wib.attendanceDate, [
       'APPROVED',
       'PENDING',
       'REJECTED',
     ]),
+    findMissedCheckOutDates(participant.id, wib.attendanceDate, 5),
   ]);
+
+  const workEndMin = parseHhMmToMinutes(setting.workEndTime);
+  const checkOutEndMin = parseHhMmToMinutes(setting.checkOutEndTime);
+  const dueToday = Boolean(
+    existing?.checkInAt &&
+      !existing.checkOutAt &&
+      wib.minutesOfDay >= workEndMin &&
+      wib.minutesOfDay <= checkOutEndMin,
+  );
 
   let nextAction: AttendanceActionType | 'COMPLETED' = 'CHECK_IN';
   if (existing?.checkInAt && existing.checkOutAt) {
@@ -159,14 +180,18 @@ export async function getParticipantTodayAttendance(
           endDate: toDateOnlyString(todayPermission.endDate),
         }
       : null,
+    checkoutReminder: {
+      dueToday,
+      checkOutEndTime: setting.checkOutEndTime,
+      missedDates: missedCheckoutDates.map((date) => toDateOnlyString(date)),
+    },
   };
 }
 
 export async function markParticipantAttendance(
   participantId: string,
-  imageBuffer: Buffer,
-  mimeType: string,
-  filename: string,
+  frames: LivenessFrame[],
+  challengeId: string,
   options?: {
     requestedType?: AttendanceActionType;
     now?: Date;
@@ -262,11 +287,28 @@ export async function markParticipantAttendance(
     longitude: options?.longitude,
   });
 
-  const verification = await verifyParticipantFaceInternal(
+  const steps = consumeLivenessChallenge(
+    challengeId,
     participant.id,
-    imageBuffer,
-    mimeType,
-    filename,
+    'ATTENDANCE',
+    now.getTime(),
+  );
+  const liveness = await evaluateLivenessFrames(steps, frames);
+  if (!liveness.passed) {
+    return {
+      recorded: false,
+      verificationStatus: liveness.status,
+      message: liveness.message,
+    };
+  }
+
+  const verification = await matchEmbeddingWithParticipantTemplate(
+    participant.id,
+    {
+      modelName: liveness.center.modelName,
+      embedding: liveness.embedding,
+      bbox: liveness.center.bbox,
+    },
   );
 
   if (!verification.matched) {
@@ -282,8 +324,8 @@ export async function markParticipantAttendance(
     | undefined;
   if (setting.saveEvidence) {
     savedEvidence = await savePrivateEvidenceFile(
-      imageBuffer,
-      mimeType,
+      liveness.centerFrame.buffer,
+      liveness.centerFrame.mimeType,
       wib.dateStr,
     );
   }

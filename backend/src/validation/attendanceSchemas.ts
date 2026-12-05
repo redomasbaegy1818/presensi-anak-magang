@@ -14,7 +14,22 @@ const optionalFiniteCoord = z.preprocess(
     .optional(),
 );
 
+export const livenessChallengeQuerySchema = z.object({
+  purpose: z.enum(['ATTENDANCE', 'FACE_REGISTRATION']).default('ATTENDANCE'),
+});
+
+export const faceRegisterBodySchema = z.object({
+  challengeId: z
+    .string({ required_error: 'Sesi pemeriksaan wajah wajib disertakan.' })
+    .trim()
+    .uuid('Sesi pemeriksaan wajah tidak valid.'),
+});
+
 export const attendanceMarkBodySchema = z.object({
+  challengeId: z
+    .string({ required_error: 'Sesi pemeriksaan wajah wajib disertakan.' })
+    .trim()
+    .uuid('Sesi pemeriksaan wajah tidak valid.'),
   type: z.enum(['CHECK_IN', 'CHECK_OUT']).optional(),
   latitude: optionalFiniteCoord.refine(
     (val) => val === undefined || (val >= -90 && val <= 90),

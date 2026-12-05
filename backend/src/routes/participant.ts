@@ -6,19 +6,26 @@ import {
   handleGetAttendanceHistory,
   handleGetParticipantProfile,
   handleGetTodayAttendance,
+  handleIssueLivenessChallenge,
   handleListParticipantPermissions,
   handleMarkAttendance,
+  handleProbeLivenessPose,
   handleRegisterParticipantFace,
   handleVerifyParticipantFace,
 } from '../controllers/participantController.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 import { faceRateLimiter } from '../middleware/rateLimiter.js';
-import { uploadSingleFaceImage } from '../middleware/uploadMiddleware.js';
+import {
+  uploadLivenessFaceImages,
+  uploadSingleFaceImage,
+} from '../middleware/uploadMiddleware.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   attendanceHistoryQuerySchema,
   attendanceMarkBodySchema,
+  faceRegisterBodySchema,
+  livenessChallengeQuerySchema,
   participantReportExportQuerySchema,
 } from '../validation/attendanceSchemas.js';
 import { participantCreatePermissionSchema } from '../validation/permissionSchemas.js';
@@ -33,10 +40,23 @@ participantRouter.delete(
   asyncHandler(handleCancelParticipantRegistration),
 );
 
+participantRouter.get(
+  '/face/liveness-challenge',
+  faceRateLimiter,
+  validateRequest({ query: livenessChallengeQuerySchema }),
+  asyncHandler(handleIssueLivenessChallenge),
+);
+participantRouter.post(
+  '/face/liveness-probe',
+  faceRateLimiter,
+  uploadSingleFaceImage,
+  asyncHandler(handleProbeLivenessPose),
+);
 participantRouter.post(
   '/face/register',
   faceRateLimiter,
-  uploadSingleFaceImage,
+  uploadLivenessFaceImages,
+  validateRequest({ body: faceRegisterBodySchema }),
   asyncHandler(handleRegisterParticipantFace),
 );
 participantRouter.post(
@@ -53,7 +73,7 @@ participantRouter.get(
 participantRouter.post(
   '/attendance/mark',
   faceRateLimiter,
-  uploadSingleFaceImage,
+  uploadLivenessFaceImages,
   validateRequest({ body: attendanceMarkBodySchema }),
   asyncHandler(handleMarkAttendance),
 );

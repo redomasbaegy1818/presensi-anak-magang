@@ -111,6 +111,18 @@ export function createAdminParticipantResetLink(id: string): Promise<{
   });
 }
 
+export function resetAdminParticipantFace(id: string): Promise<{
+  participant: ParticipantProfile | null;
+  message: string;
+}> {
+  return apiRequest<{
+    participant: ParticipantProfile | null;
+    message: string;
+  }>(`/admin/participants/${encodeURIComponent(id)}/reset-face`, {
+    method: 'POST',
+  });
+}
+
 export interface AdminAttendanceFilterParams {
   search?: string;
   participantId?: string;

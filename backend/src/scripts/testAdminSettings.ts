@@ -424,9 +424,14 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           participantId!,
-          Buffer.from('dummy-jpeg'),
-          'image/jpeg',
-          'no-gps.jpg',
+          [
+            {
+              buffer: Buffer.from('dummy-jpeg'),
+              mimeType: 'image/jpeg',
+              filename: 'no-gps.jpg',
+            },
+          ],
+          '00000000-0000-0000-0000-000000000000',
           { now: new Date('2026-11-30T09:02:00+07:00') },
         ),
       (err: unknown) =>

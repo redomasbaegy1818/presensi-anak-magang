@@ -13,6 +13,7 @@ import {
   handleListAdminAttendance,
   handleListAdminParticipants,
   handleListAdminPermissions,
+  handleResetParticipantFace,
   handleReviewAdminPermission,
   handleUpdateAdminParticipant,
   handleUpdateAdminParticipantStatus,
@@ -73,6 +74,11 @@ adminRouter.post(
   '/participants/:id/reset-password-link',
   validateRequest({ params: idParamSchema }),
   asyncHandler(handleCreateParticipantResetLink),
+);
+adminRouter.post(
+  '/participants/:id/reset-face',
+  validateRequest({ params: idParamSchema }),
+  asyncHandler(handleResetParticipantFace),
 );
 
 adminRouter.get(

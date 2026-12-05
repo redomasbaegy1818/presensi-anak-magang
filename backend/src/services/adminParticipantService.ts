@@ -1,6 +1,11 @@
 import { Prisma, type ParticipantStatus } from '@prisma/client';
 import { env } from '../config/env.js';
 import {
+  createFaceAuditLog,
+  deleteProtectedFaceTemplate,
+  listFaceAuditLogsForParticipant,
+} from '../repositories/faceTemplateRepository.js';
+import {
   deleteParticipantIfNoAttendance,
   findDuplicateParticipantConflicts,
   findParticipantById,
@@ -75,7 +80,10 @@ export async function getAdminParticipantsList(query: AdminParticipantsQuery) {
 }
 
 export async function getAdminParticipantDetail(id: string) {
-  const detail = await findParticipantDetailForAdmin(id);
+  const [detail, faceAuditLogs] = await Promise.all([
+    findParticipantDetailForAdmin(id),
+    listFaceAuditLogsForParticipant(id),
+  ]);
   if (!detail) {
     throw AppError.notFound('Data peserta magang tidak ditemukan.');
   }
@@ -96,6 +104,16 @@ export async function getAdminParticipantDetail(id: string) {
       isCorrected: a.isCorrected,
       notes: a.notes ?? undefined,
       permissionType: getApprovedPermissionKind(a.status, a.notes),
+    })),
+    faceAuditLogs: faceAuditLogs.map((log) => ({
+      id: log.id,
+      action: log.action,
+      reason: log.reason,
+      modelName: log.modelName,
+      qualityScore: log.qualityScore,
+      createdAt: log.createdAt.toISOString(),
+      actorLabel: log.actorUser?.username || log.actorUser?.email || 'Sistem',
+      actorRole: log.actorUser?.role ?? null,
     })),
   };
 }
@@ -261,5 +279,36 @@ export async function createParticipantResetLinkByAdmin(
     expiresAt: expiresAt.toISOString(),
     expiresInMinutes,
     message: `Tautan reset kata sandi satu kali untuk ${existing.fullName} berhasil dibuat (berlaku ${expiresInMinutes} menit).`,
+  };
+}
+
+export async function resetParticipantFaceByAdmin(
+  id: string,
+  adminUserId?: string,
+) {
+  const existing = await findParticipantById(id);
+  if (!existing) {
+    throw AppError.notFound('Data peserta magang tidak ditemukan.');
+  }
+
+  if (!existing.faceTemplate) {
+    throw AppError.conflict(
+      'Peserta ini belum memiliki data wajah yang terdaftar.',
+      'FACE_NOT_REGISTERED',
+    );
+  }
+
+  await deleteProtectedFaceTemplate(existing.id);
+  await createFaceAuditLog({
+    participantId: existing.id,
+    actorUserId: adminUserId ?? null,
+    action: 'ADMIN_RESET',
+    reason: 'Data wajah direset oleh admin untuk pendaftaran ulang.',
+  });
+
+  const refreshed = await findParticipantById(existing.id);
+  return {
+    participant: refreshed ? mapParticipantDto(refreshed) : null,
+    message: `Data wajah ${existing.fullName} telah direset. Peserta diminta mendaftarkan ulang wajahnya sebelum melakukan presensi atau mengajukan izin.`,
   };
 }

@@ -1,3 +1,4 @@
+import type { FaceAuditAction } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 
 export interface UpsertFaceTemplateInput {
@@ -90,6 +91,61 @@ export async function listOtherProtectedFaceTemplates(
       encryptionAuthTag: true,
       modelName: true,
       embeddingDim: true,
+    },
+  });
+}
+
+export async function deleteProtectedFaceTemplate(
+  participantId: string,
+): Promise<boolean> {
+  const deleted = await prisma.faceTemplate.deleteMany({
+    where: { participantId },
+  });
+  return deleted.count > 0;
+}
+
+export async function createFaceAuditLog(input: {
+  participantId: string;
+  actorUserId?: string | null;
+  action: FaceAuditAction;
+  reason?: string | null;
+  modelName?: string | null;
+  qualityScore?: number | null;
+}) {
+  return prisma.faceAuditLog.create({
+    data: {
+      participantId: input.participantId,
+      actorUserId: input.actorUserId ?? null,
+      action: input.action,
+      reason: input.reason ?? null,
+      modelName: input.modelName ?? null,
+      qualityScore: input.qualityScore ?? null,
+    },
+  });
+}
+
+export async function listFaceAuditLogsForParticipant(
+  participantId: string,
+  limit: number = 15,
+) {
+  return prisma.faceAuditLog.findMany({
+    where: { participantId },
+    orderBy: [{ createdAt: 'desc' }],
+    take: limit,
+    select: {
+      id: true,
+      action: true,
+      reason: true,
+      modelName: true,
+      qualityScore: true,
+      createdAt: true,
+      actorUser: {
+        select: {
+          email: true,
+          username: true,
+          role: true,
+        },
+      },
     },
   });
 }

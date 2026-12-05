@@ -15,6 +15,7 @@ import {
   LoadingState,
 } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
+import { useLivenessCapture } from '../hooks/useLivenessCapture.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
@@ -48,7 +49,12 @@ export default function AttendancePage() {
     tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
+    captureProbeBlob,
   } = useWebcam();
+  const { livenessGuide, captureLivenessSequence } = useLivenessCapture(
+    captureFrameBlob,
+    captureProbeBlob,
+  );
 
   const [today, setToday] = useState<TodayAttendanceSummary | null>(null);
   const [selectedType, setSelectedType] =
@@ -417,6 +423,10 @@ export default function AttendancePage() {
         setFlowState('low_quality');
         setStatusTitle(undefined);
         break;
+      case 'liveness_failed':
+        setFlowState('failed');
+        setStatusTitle('Pemeriksaan keaslian wajah gagal');
+        break;
       case 'not_verified':
         setFlowState('failed');
         setStatusTitle('Verifikasi wajah gagal');
@@ -464,13 +474,21 @@ export default function AttendancePage() {
     }
 
     setFlowState('verifying');
-    setStatusTitle('Memverifikasi dan mencatat presensi...');
-    setStatusMessage('Tahan posisi sejenak, sistem sedang memproses presensi Anda.');
+    setStatusTitle('Ikuti instruksi di layar kamera...');
+    setStatusMessage(
+      'Hadap lurus, lalu tolehkan kepala sedikit sesuai arah yang muncul.',
+    );
 
     try {
-      const frameBlob = await captureFrameBlob();
+      const { challengeId, frames } =
+        await captureLivenessSequence('ATTENDANCE');
+      setStatusTitle('Memverifikasi dan mencatat presensi...');
+      setStatusMessage(
+        'Tahan posisi sejenak, sistem sedang memproses presensi Anda.',
+      );
       const result = await markAttendanceFrame(
-        frameBlob,
+        frames,
+        challengeId,
         selectedType,
         coords
           ? { latitude: coords.latitude, longitude: coords.longitude }
@@ -549,6 +567,41 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-4 animate-panel-enter">
+      {today.checkoutReminder?.dueToday && (
+        <Alert
+          tone="warning"
+          title="Pengingat Presensi Pulang"
+          action={
+            selectedType !== 'CHECK_OUT' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setSelectedType('CHECK_OUT')}
+              >
+                Presensi Pulang Sekarang
+              </Button>
+            ) : undefined
+          }
+        >
+          Jam kerja hari ini telah berakhir. Segera lakukan{' '}
+          <strong>Presensi Pulang</strong> sebelum pukul{' '}
+          {today.checkoutReminder.checkOutEndTime} WIB agar tidak tercatat lupa
+          check-out.
+        </Alert>
+      )}
+
+      {(today.checkoutReminder?.missedDates.length ?? 0) > 0 && (
+        <Alert tone="warning" title="Catatan Lupa Presensi Pulang Sebelumnya">
+          Anda tercatat belum melakukan presensi pulang pada tanggal:{' '}
+          <strong>
+            {today.checkoutReminder!.missedDates
+              .map((d) => formatTanggalId(d))
+              .join(', ')}
+          </strong>
+          . Hubungi admin apabila memerlukan koreksi jam pulang.
+        </Alert>
+      )}
+
       {today.todayPermission?.status === 'REJECTED' && !hasCheckedIn && (
         <Alert
           tone="danger"
@@ -833,6 +886,7 @@ export default function AttendancePage() {
             void handleCaptureAndMark();
           }}
           onRetry={handleRetry}
+          livenessGuide={livenessGuide}
           previewSlot={
             <WebcamPreview
               videoRef={videoRef}

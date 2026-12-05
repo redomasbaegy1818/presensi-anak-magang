@@ -24,6 +24,26 @@ export interface RecordCheckInInput {
   };
 }
 
+export async function findMissedCheckOutDates(
+  participantId: string,
+  beforeDate: Date,
+  limit: number = 5,
+): Promise<Date[]> {
+  const rows = await prisma.attendance.findMany({
+    where: {
+      participantId,
+      attendanceDate: { lt: beforeDate },
+      checkInAt: { not: null },
+      checkOutAt: null,
+      status: { in: ['PRESENT', 'LATE'] },
+    },
+    orderBy: { attendanceDate: 'desc' },
+    take: limit,
+    select: { attendanceDate: true },
+  });
+  return rows.map((row) => row.attendanceDate);
+}
+
 export async function findParticipantAttendanceByDate(
   participantId: string,
   attendanceDate: Date,

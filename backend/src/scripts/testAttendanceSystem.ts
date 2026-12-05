@@ -133,14 +133,20 @@ async function runTests() {
     createdParticipantId = regJson.participant.id;
     const cookie = (regRes.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
+    const dummyChallenge = '00000000-0000-0000-0000-000000000000';
+    const toFrames = (buffer: Buffer, filename: string) => [
+      { buffer, mimeType: 'image/jpeg', filename },
+      { buffer, mimeType: 'image/jpeg', filename },
+      { buffer, mimeType: 'image/jpeg', filename },
+    ];
+
     // 2. Unknown participant (no registered face yet)
     await expectAppErrorCode(
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'p0.jpg',
+          toFrames(p0Reg, 'p0.jpg'),
+          dummyChallenge,
           { now: wibInstant('2026-11-26', '07:55') },
         ),
       'UNKNOWN_PARTICIPANT',
@@ -149,9 +155,8 @@ async function runTests() {
     // 3. Register participant face via SCRFD + w600k_mbf
     const faceReg = await registerParticipantFace(
       createdParticipantId,
-      p0Reg,
-      'image/jpeg',
-      'reg.jpg',
+      toFrames(p0Reg, 'reg.jpg'),
+      dummyChallenge,
     );
     assert.equal(faceReg.registered, true);
 
@@ -160,9 +165,8 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'p0.jpg',
+          toFrames(p0Reg, 'p0.jpg'),
+          dummyChallenge,
           {
             requestedType: 'CHECK_OUT',
             now: wibInstant('2026-11-26', '17:05'),
@@ -175,9 +179,8 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'p0.jpg',
+          toFrames(p0Reg, 'p0.jpg'),
+          dummyChallenge,
           { now: wibInstant('2026-11-26', '05:30') },
         ),
       'BEFORE_ATTENDANCE_START',
@@ -187,9 +190,8 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'p0.jpg',
+          toFrames(p0Reg, 'p0.jpg'),
+          dummyChallenge,
           { now: wibInstant('2026-11-26', '17:05') },
         ),
       'AFTER_ATTENDANCE_END',
@@ -198,9 +200,8 @@ async function runTests() {
     // 5. Failed face verification, no face, multiple faces -> recorded=false
     const wrongFace = await markParticipantAttendance(
       createdParticipantId,
-      p1Other,
-      'image/jpeg',
-      'other.jpg',
+      toFrames(p1Other, 'other.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-26', '07:55') },
     );
     assert.equal(wrongFace.recorded, false);
@@ -208,9 +209,8 @@ async function runTests() {
 
     const noFace = await markParticipantAttendance(
       createdParticipantId,
-      noneBuf,
-      'image/jpeg',
-      'none.jpg',
+      toFrames(noneBuf, 'none.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-26', '07:55') },
     );
     assert.equal(noFace.recorded, false);
@@ -218,9 +218,8 @@ async function runTests() {
 
     const multiFace = await markParticipantAttendance(
       createdParticipantId,
-      multiBuf,
-      'image/jpeg',
-      'multi.jpg',
+      toFrames(multiBuf, 'multi.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-26', '07:55') },
     );
     assert.equal(multiFace.recorded, false);
@@ -229,9 +228,8 @@ async function runTests() {
     // 6. On-time check-in (08:05 WIB, within 10-minute tolerance -> PRESENT)
     const onTimeRes = await markParticipantAttendance(
       createdParticipantId,
-      p0Lighting,
-      'image/jpeg',
-      'ontime.jpg',
+      toFrames(p0Lighting, 'ontime.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-26', '08:05') },
     );
     assert.equal(onTimeRes.recorded, true);
@@ -243,9 +241,8 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'dup.jpg',
+          toFrames(p0Reg, 'dup.jpg'),
+          dummyChallenge,
           {
             requestedType: 'CHECK_IN',
             now: wibInstant('2026-11-26', '08:06'),
@@ -257,9 +254,8 @@ async function runTests() {
     // Check-out on same day (17:15 WIB)
     const checkOutRes = await markParticipantAttendance(
       createdParticipantId,
-      p0Reg,
-      'image/jpeg',
-      'out.jpg',
+      toFrames(p0Reg, 'out.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-26', '17:15') },
     );
     assert.equal(checkOutRes.recorded, true);
@@ -270,9 +266,8 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           createdParticipantId!,
-          p0Reg,
-          'image/jpeg',
-          'dup-out.jpg',
+          toFrames(p0Reg, 'dup-out.jpg'),
+          dummyChallenge,
           {
             requestedType: 'CHECK_OUT',
             now: wibInstant('2026-11-26', '17:20'),
@@ -284,9 +279,8 @@ async function runTests() {
     // 7. Late check-in (08:15 WIB on 2026-11-27 -> LATE)
     const lateRes = await markParticipantAttendance(
       createdParticipantId,
-      p0Reg,
-      'image/jpeg',
-      'late.jpg',
+      toFrames(p0Reg, 'late.jpg'),
+      dummyChallenge,
       { now: wibInstant('2026-11-27', '08:15') },
     );
     assert.equal(lateRes.recorded, true);

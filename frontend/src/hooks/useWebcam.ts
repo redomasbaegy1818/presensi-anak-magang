@@ -8,6 +8,8 @@ export type WebcamStatus =
 
 const MAX_CAPTURE_WIDTH = 640;
 const JPEG_QUALITY = 0.82;
+const PROBE_CAPTURE_WIDTH = 320;
+const PROBE_JPEG_QUALITY = 0.68;
 const CAMERA_GRANTED_STORAGE_KEY = 'presensi_camera_granted';
 
 function markCameraPermissionStored(granted: boolean): void {
@@ -175,46 +177,59 @@ export function useWebcam() {
     };
   }, [stopCamera]);
 
-  const captureFrameBlob = useCallback(async (): Promise<Blob> => {
-    const video = videoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0) {
-      throw new Error('Pratinjau kamera belum siap.');
-    }
+  const captureFrameWithOptions = useCallback(
+    async (maxWidth: number, quality: number): Promise<Blob> => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0) {
+        throw new Error('Pratinjau kamera belum siap.');
+      }
 
-    const sourceWidth = video.videoWidth;
-    const sourceHeight = video.videoHeight;
-    const scale = Math.min(1, MAX_CAPTURE_WIDTH / sourceWidth);
-    const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
-    const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      const scale = Math.min(1, maxWidth / sourceWidth);
+      const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
+      const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
 
-    if (!canvasRef.current) {
-      canvasRef.current = document.createElement('canvas');
-    }
-    const canvas = canvasRef.current;
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement('canvas');
+      }
+      const canvas = canvasRef.current;
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Gagal menyiapkan kanvas kamera.');
-    }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Gagal menyiapkan kanvas kamera.');
+      }
 
-    ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
 
-    return new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            reject(new Error('Gagal mengambil gambar dari kamera.'));
-            return;
-          }
-          resolve(blob);
-        },
-        'image/jpeg',
-        JPEG_QUALITY,
-      );
-    });
-  }, []);
+      return new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error('Gagal mengambil gambar dari kamera.'));
+              return;
+            }
+            resolve(blob);
+          },
+          'image/jpeg',
+          quality,
+        );
+      });
+    },
+    [],
+  );
+
+  const captureFrameBlob = useCallback(
+    () => captureFrameWithOptions(MAX_CAPTURE_WIDTH, JPEG_QUALITY),
+    [captureFrameWithOptions],
+  );
+
+  const captureProbeBlob = useCallback(
+    () => captureFrameWithOptions(PROBE_CAPTURE_WIDTH, PROBE_JPEG_QUALITY),
+    [captureFrameWithOptions],
+  );
 
   return {
     videoRef,
@@ -224,5 +239,6 @@ export function useWebcam() {
     tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
+    captureProbeBlob,
   };
 }

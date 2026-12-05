@@ -162,6 +162,26 @@ export function AdminNotificationBell() {
         });
       }
 
+      const forgotToday = summary.forgotCheckOutToday ?? 0;
+      const forgotPrev = summary.forgotCheckOutPreviousCount ?? 0;
+      if (forgotToday > 0 || forgotPrev > 0) {
+        const totalForgot = forgotToday + forgotPrev;
+        nextItems.push({
+          id: 'forgot-checkout',
+          signature: `forgot-checkout:${attendanceDate}:${forgotToday}:${forgotPrev}`,
+          severity: 'warning',
+          title: `${totalForgot} Catatan Belum Presensi Pulang`,
+          description:
+            forgotToday > 0 && forgotPrev > 0
+              ? `${forgotToday} peserta hari ini belum check-out dan ${forgotPrev} catatan hari sebelumnya belum ditutup.`
+              : forgotToday > 0
+                ? `${forgotToday} peserta sudah masuk hari ini dan belum presensi pulang melewati jam kerja.`
+                : `${forgotPrev} catatan presensi hari sebelumnya belum memiliki jam pulang.`,
+          href: '/admin/presensi',
+          actionLabel: 'Cek Presensi',
+        });
+      }
+
       if (unregistered && unregistered.total > 0) {
         nextItems.push({
           id: 'unregistered-faces',

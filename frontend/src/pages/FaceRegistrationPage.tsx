@@ -7,6 +7,7 @@ import {
 } from '../components/camera/index.ts';
 import { Alert, Button, Modal } from '../components/ui/index.ts';
 import { useAuth } from '../hooks/useAuth.ts';
+import { useLivenessCapture } from '../hooks/useLivenessCapture.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
@@ -31,7 +32,12 @@ export default function FaceRegistrationPage() {
     tryAutoStartCamera,
     stopCamera,
     captureFrameBlob,
+    captureProbeBlob,
   } = useWebcam();
+  const { livenessGuide, captureLivenessSequence } = useLivenessCapture(
+    captureFrameBlob,
+    captureProbeBlob,
+  );
 
   const [flowState, setFlowState] = useState<
     | 'idle'
@@ -98,6 +104,9 @@ export default function FaceRegistrationPage() {
       setFlowState('no_face');
     } else if (result.status === 'multiple_faces') {
       setFlowState('multiple_faces');
+    } else if (result.status === 'liveness_failed') {
+      setFlowState('failed');
+      setStatusTitle('Pemeriksaan keaslian wajah gagal');
     } else {
       setFlowState('low_quality');
     }
@@ -105,13 +114,21 @@ export default function FaceRegistrationPage() {
 
   const handleCaptureAndRegister = async () => {
     setFlowState('detecting');
-    setStatusTitle('Memproses pendaftaran wajah...');
-    setStatusMessage('Tahan posisi sejenak, sistem sedang memeriksa dan menyimpan profil wajah.');
+    setStatusTitle('Ikuti instruksi di layar kamera...');
+    setStatusMessage(
+      'Hadap lurus, lalu tolehkan kepala sedikit sesuai arah yang muncul.',
+    );
     setDetectedBox(null);
 
     try {
-      const frameBlob = await captureFrameBlob();
-      const result = await registerParticipantFaceFrame(frameBlob);
+      const { challengeId, frames } = await captureLivenessSequence(
+        'FACE_REGISTRATION',
+      );
+      setStatusTitle('Memproses pendaftaran wajah...');
+      setStatusMessage(
+        'Tahan posisi sejenak, sistem sedang memeriksa keaslian dan menyimpan profil wajah.',
+      );
+      const result = await registerParticipantFaceFrame(frames, challengeId);
       await applyOutcome(result);
     } catch (error) {
       setDetectedBox(null);
@@ -174,8 +191,9 @@ export default function FaceRegistrationPage() {
     <div className="space-y-3">
       {alreadyRegistered && flowState !== 'success' ? (
         <Alert tone="info" title="Wajah Sudah Terdaftar">
-          Data wajah Anda sudah aktif. Anda dapat langsung melakukan presensi
-          atau memperbarui foto wajah di bawah ini.
+          Data wajah Anda sudah aktif. Pembaruan wajah hanya diizinkan untuk
+          pemilik wajah yang sama; jika perlu mendaftar ulang dengan perubahan
+          wajah signifikan, minta admin untuk mereset data wajah Anda.
         </Alert>
       ) : (
         !alreadyRegistered &&
@@ -203,6 +221,7 @@ export default function FaceRegistrationPage() {
           void handleCaptureAndRegister();
         }}
         onRetry={handleRetry}
+        livenessGuide={livenessGuide}
         previewSlot={
           <WebcamPreview
             videoRef={videoRef}

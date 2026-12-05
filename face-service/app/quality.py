@@ -28,14 +28,14 @@ def evaluate_detected_faces(
     image_bgr: np.ndarray,
     faces: list[DetectedFace],
     *,
-    min_confidence: float = 0.62,
-    min_face_width_ratio: float = 0.14,
-    min_face_height_ratio: float = 0.18,
-    max_face_width_ratio: float = 0.85,
-    max_face_height_ratio: float = 0.90,
-    min_brightness: float = 42.0,
-    max_brightness: float = 235.0,
-    min_sharpness: float = 28.0,
+    min_confidence: float = 0.55,
+    min_face_width_ratio: float = 0.11,
+    min_face_height_ratio: float = 0.14,
+    max_face_width_ratio: float = 0.88,
+    max_face_height_ratio: float = 0.92,
+    min_brightness: float = 30.0,
+    max_brightness: float = 240.0,
+    min_sharpness: float = 18.0,
 ) -> QualityAssessment:
     img_h, img_w = image_bgr.shape[:2]
 

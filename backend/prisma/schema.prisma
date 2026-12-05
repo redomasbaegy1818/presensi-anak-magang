@@ -45,6 +45,12 @@ enum PermissionStatus {
   REJECTED
 }
 
+enum FaceAuditAction {
+  INITIAL_ENROLL
+  SELF_UPDATE
+  ADMIN_RESET
+}
+
 model User {
   id           String    @id @default(cuid())
   email        String    @unique
@@ -61,6 +67,7 @@ model User {
   corrections                AttendanceCorrectionLog[]
   updatedSettings            AttendanceSetting[]
   reviewedPermissions        PermissionRequest[]
+  faceAuditLogs              FaceAuditLog[]
   passwordResetTokens        PasswordResetToken[]      @relation("PasswordResetTarget")
   createdPasswordResetTokens PasswordResetToken[]      @relation("PasswordResetCreator")
 
@@ -97,6 +104,7 @@ model Participant {
 
   user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   faceTemplate       FaceTemplate?
+  faceAuditLogs      FaceAuditLog[]
   attendances        Attendance[]
   permissionRequests PermissionRequest[]
 
@@ -247,4 +255,21 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model FaceAuditLog {
+  id            String          @id @default(cuid())
+  participantId String
+  actorUserId   String?
+  action        FaceAuditAction
+  reason        String?
+  modelName     String?
+  qualityScore  Float?
+  createdAt     DateTime        @default(now())
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  actorUser   User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([participantId])
+  @@index([createdAt])
 }

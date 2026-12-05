@@ -1,8 +1,10 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
+import { startAttendanceAutomationScheduler } from './services/attendanceAutomationService.js';
 
 const app = createApp();
+const stopAutomation = startAttendanceAutomationScheduler();
 
 const server = app.listen(env.PORT, env.HOST, () => {
   console.log(
@@ -15,6 +17,7 @@ let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
+  stopAutomation();
   console.log(`Menerima sinyal ${signal}, menutup server backend...`);
 
   const forceExitTimer = setTimeout(() => {

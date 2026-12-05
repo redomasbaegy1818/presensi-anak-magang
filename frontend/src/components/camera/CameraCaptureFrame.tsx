@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { LivenessGuide } from '../../hooks/useLivenessCapture.ts';
 import { Button } from '../ui/Button.tsx';
 
 export type CameraUiState =
@@ -23,6 +24,7 @@ export interface CameraCaptureFrameProps {
   onCapture?: () => void;
   onRetry?: () => void;
   previewSlot?: ReactNode;
+  livenessGuide?: LivenessGuide | null;
   footerNote?: string;
 }
 
@@ -149,6 +151,7 @@ export function CameraCaptureFrame({
   onCapture,
   onRetry,
   previewSlot,
+  livenessGuide,
   footerNote = 'Data wajah diproses secara internal dan tidak dibagikan ke publik.',
 }: CameraCaptureFrameProps) {
   const meta = STATE_META[state];
@@ -194,21 +197,103 @@ export function CameraCaptureFrame({
           </div>
         )}
 
-        {/* Restrained framing guide corners (shown during active framing states) */}
+        {/* Restrained framing guide (oval green-reactive ring during liveness, corner brackets otherwise) */}
         {(state === 'ready' ||
           state === 'detecting' ||
+          state === 'verifying' ||
           state === 'no_face' ||
           state === 'multiple_faces' ||
           state === 'low_quality') && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-6 sm:inset-10 flex items-center justify-center"
+            className="pointer-events-none absolute inset-4 sm:inset-8 flex items-center justify-center"
           >
-            <div className="relative w-44 h-56 sm:w-52 sm:h-64">
-              <span className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-white/80" />
-              <span className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-white/80" />
-              <span className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-white/80" />
-              <span className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-white/80" />
+            {livenessGuide ? (
+              <div className="relative flex items-center justify-center">
+                {!livenessGuide.confirmed &&
+                  livenessGuide.direction === 'LEFT' && (
+                    <span className="absolute -left-10 sm:-left-12 rounded-full bg-amber-400 text-slate-950 size-8 sm:size-9 flex items-center justify-center text-lg font-extrabold shadow-lg animate-pulse">
+                      ←
+                    </span>
+                  )}
+                <div
+                  className={[
+                    'w-44 h-56 sm:w-52 sm:h-64 rounded-[999px] border-4 transition-all duration-300',
+                    livenessGuide.confirmed || livenessGuide.progress >= 100
+                      ? 'border-emerald-400 shadow-[0_0_28px_rgba(52,211,153,0.75)] scale-[1.02]'
+                      : 'border-amber-300/90 shadow-[0_0_16px_rgba(252,211,77,0.4)]',
+                  ].join(' ')}
+                />
+                {!livenessGuide.confirmed &&
+                  livenessGuide.direction === 'RIGHT' && (
+                    <span className="absolute -right-10 sm:-right-12 rounded-full bg-amber-400 text-slate-950 size-8 sm:size-9 flex items-center justify-center text-lg font-extrabold shadow-lg animate-pulse">
+                      →
+                    </span>
+                  )}
+              </div>
+            ) : (
+              <div className="relative w-44 h-56 sm:w-52 sm:h-64">
+                <span className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-white/80" />
+                <span className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-white/80" />
+                <span className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-white/80" />
+                <span className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-white/80" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {livenessGuide && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-3 top-2.5 flex justify-center"
+          >
+            <div
+              className={[
+                'w-full max-w-sm rounded-[var(--radius-md)] border px-3.5 py-2 text-white shadow-lg backdrop-blur-xs transition-colors duration-300',
+                livenessGuide.confirmed
+                  ? 'bg-emerald-950/90 border-emerald-400/85'
+                  : 'bg-slate-950/85 border-white/25',
+              ].join(' ')}
+            >
+              <div className="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+                {(['1. Depan', '2. Kanan →', '3. Kiri ←'] as const).map(
+                  (stepLabel, idx) => {
+                    const stepNum = idx + 1;
+                    const isDone = stepNum <= livenessGuide.completedSteps;
+                    const isCurrent =
+                      !isDone && stepNum === livenessGuide.stepNumber;
+                    return (
+                      <div
+                        key={stepLabel}
+                        className={[
+                          'rounded px-1.5 py-0.5 text-center truncate border transition-colors',
+                          isDone
+                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                            : isCurrent
+                              ? 'bg-amber-400/25 border-amber-300 text-amber-200'
+                              : 'bg-white/5 border-white/15 text-white/55',
+                        ].join(' ')}
+                      >
+                        {isDone ? `${stepLabel} ✓` : stepLabel}
+                      </div>
+                    );
+                  },
+                )}
+              </div>
+
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <span className="text-sm sm:text-base font-bold leading-snug">
+                  {livenessGuide.instruction}
+                </span>
+                <span className="text-[11px] tabular-nums text-white/80 shrink-0">
+                  {livenessGuide.progress}%
+                </span>
+              </div>
+
+              <p className="mt-0.5 text-[11px] sm:text-xs text-white/85">
+                {livenessGuide.hint}
+              </p>
             </div>
           </div>
         )}

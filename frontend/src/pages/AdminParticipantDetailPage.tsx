@@ -21,10 +21,13 @@ import {
   createAdminParticipantResetLink,
   deleteAdminParticipant,
   getAdminParticipantDetail,
+  resetAdminParticipantFace,
   updateAdminParticipantStatus,
 } from '../services/adminService.ts';
 import type {
   AttendanceRecordItem,
+  FaceAuditAction,
+  FaceAuditLogItem,
   ParticipantProfile,
 } from '../types/domain.ts';
 import {
@@ -33,6 +36,15 @@ import {
   formatTanggalId,
   formatWaktuWib,
 } from '../utils/formatDate.ts';
+
+const FACE_AUDIT_META: Record<
+  FaceAuditAction,
+  { label: string; tone: 'info' | 'warning' | 'danger' | 'success' }
+> = {
+  INITIAL_ENROLL: { label: 'Pendaftaran Awal', tone: 'success' },
+  SELF_UPDATE: { label: 'Pembaruan Mandiri', tone: 'info' },
+  ADMIN_RESET: { label: 'Reset oleh Admin', tone: 'warning' },
+};
 
 const HISTORY_COLUMNS: TableColumn<AttendanceRecordItem>[] = [
   {
@@ -87,6 +99,7 @@ export default function AdminParticipantDetailPage() {
   const [recentAttendances, setRecentAttendances] = useState<
     AttendanceRecordItem[]
   >([]);
+  const [faceAuditLogs, setFaceAuditLogs] = useState<FaceAuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
@@ -108,6 +121,9 @@ export default function AdminParticipantDetailPage() {
     message: string;
   } | null>(null);
   const [copiedResetLink, setCopiedResetLink] = useState(false);
+  const [resetFaceModalOpen, setResetFaceModalOpen] = useState(false);
+  const [resetFaceSubmitting, setResetFaceSubmitting] = useState(false);
+  const [resetFaceError, setResetFaceError] = useState<string | null>(null);
 
   const handleUnauthorized = useCallback(() => {
     clearAuthenticatedUser();
@@ -126,6 +142,7 @@ export default function AdminParticipantDetailPage() {
       const res = await getAdminParticipantDetail(id);
       setParticipant(res.participant);
       setRecentAttendances(res.recentAttendances);
+      setFaceAuditLogs(res.faceAuditLogs ?? []);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();
@@ -260,6 +277,39 @@ export default function AdminParticipantDetailPage() {
     }
   };
 
+  const handleConfirmResetFace = async () => {
+    if (!participant) return;
+    setResetFaceSubmitting(true);
+    setResetFaceError(null);
+
+    try {
+      const res = await resetAdminParticipantFace(participant.id);
+      if (res.participant) {
+        setParticipant(res.participant);
+      }
+      setFeedbackBanner(res.message);
+      setResetFaceModalOpen(false);
+      void loadDetail();
+      showToast({
+        tone: 'warning',
+        title: 'Data Wajah Direset',
+        message: res.message,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setResetFaceError(
+        error instanceof ApiError
+          ? error.message
+          : 'Gagal mereset data wajah peserta.',
+      );
+    } finally {
+      setResetFaceSubmitting(false);
+    }
+  };
+
   const { pagedItems: pagedAttendances } = useMemo(
     () => paginateItems(recentAttendances, historyPage, historyPageSize),
     [recentAttendances, historyPage, historyPageSize],
@@ -345,6 +395,18 @@ export default function AdminParticipantDetailPage() {
               onClick={() => void handleOpenResetLinkModal()}
             >
               Reset Sandi
+            </Button>
+          )}
+          {participant.faceRegistered && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setResetFaceError(null);
+                setResetFaceModalOpen(true);
+              }}
+            >
+              Reset Wajah
             </Button>
           )}
           <Button
@@ -441,6 +503,52 @@ export default function AdminParticipantDetailPage() {
             setHistoryPage(1);
           }}
         />
+      </section>
+
+      <section className="bg-white border border-[var(--color-border)] rounded-[var(--radius-md)] p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--color-bg-subtle)]">
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
+            Jejak Audit Perubahan Data Wajah
+          </h2>
+          <span className="text-xs text-[var(--color-text-muted)]">
+            {faceAuditLogs.length} catatan terakhir
+          </span>
+        </div>
+
+        {faceAuditLogs.length === 0 ? (
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            Belum ada catatan perubahan data wajah untuk peserta ini.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[var(--color-bg-subtle)]">
+            {faceAuditLogs.map((log) => {
+              const meta = FACE_AUDIT_META[log.action];
+              return (
+                <li
+                  key={log.id}
+                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-sm"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
+                      <span className="text-xs text-[var(--color-text-secondary)]">
+                        oleh <strong>{log.actorLabel}</strong>
+                      </span>
+                    </div>
+                    {log.reason && (
+                      <p className="text-xs text-[var(--color-text-secondary)]">
+                        {log.reason}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-xs text-[var(--color-text-muted)] tabular-nums shrink-0">
+                    {formatTanggalId(log.createdAt)} · {formatWaktuWib(log.createdAt)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <ParticipantEditModal
@@ -602,6 +710,48 @@ export default function AdminParticipantDetailPage() {
               </>
             )
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={resetFaceModalOpen}
+        onClose={() => {
+          if (!resetFaceSubmitting) setResetFaceModalOpen(false);
+        }}
+        title="Reset Data Wajah Peserta"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={resetFaceSubmitting}
+              onClick={() => setResetFaceModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="danger"
+              loading={resetFaceSubmitting}
+              onClick={() => void handleConfirmResetFace()}
+            >
+              Ya, Reset Wajah
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-[var(--color-text-secondary)]">
+          {resetFaceError && (
+            <Alert tone="danger" title="Reset Wajah Gagal">
+              {resetFaceError}
+            </Alert>
+          )}
+          <p>
+            Anda akan menghapus data wajah terdaftar milik{' '}
+            <strong>{participant.fullName}</strong> ({participant.nimNis}).
+          </p>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Setelah direset, peserta wajib melakukan pendaftaran wajah ulang saat
+            masuk kembali sebelum dapat melakukan presensi atau mengajukan izin.
+          </p>
         </div>
       </Modal>
     </div>

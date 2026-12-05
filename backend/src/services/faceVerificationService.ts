@@ -1,4 +1,5 @@
 import {
+  createFaceAuditLog,
   getProtectedFaceTemplateForVerification,
   listOtherProtectedFaceTemplates,
   upsertProtectedFaceTemplate,
@@ -13,10 +14,14 @@ import {
 } from '../utils/crypto.js';
 import {
   extractFaceEmbeddingViaService,
-  type FaceDetectionReason,
   type FaceDetectionStatus,
   type NormalizedFaceBox,
 } from './faceServiceClient.js';
+import {
+  consumeLivenessChallenge,
+  evaluateLivenessFrames,
+  type LivenessFrame,
+} from './livenessService.js';
 
 export type FaceVerificationState =
   | 'verified'
@@ -24,12 +29,18 @@ export type FaceVerificationState =
   | 'unknown_participant'
   | 'no_face'
   | 'multiple_faces'
-  | 'insufficient_quality';
+  | 'insufficient_quality'
+  | 'liveness_failed';
 
 export interface FaceRegistrationOutcome {
   registered: boolean;
-  status: 'registered' | 'no_face' | 'multiple_faces' | 'insufficient_quality';
-  reason: FaceDetectionReason;
+  status:
+    | 'registered'
+    | 'no_face'
+    | 'multiple_faces'
+    | 'insufficient_quality'
+    | 'liveness_failed';
+  reason: string;
   bbox: NormalizedFaceBox | null;
   registeredAt: string | null;
   updatedAt: string | null;
@@ -57,11 +68,23 @@ function mapDetectionStatusToIssue(
   return 'insufficient_quality';
 }
 
+const FACE_UPDATE_REQUIRES_ADMIN_MESSAGE =
+  'Wajah yang dipindai tidak cocok dengan data wajah terdaftar. Demi keamanan, data wajah hanya dapat diperbarui oleh pemilik wajah yang sama. Jika wajah Anda berubah signifikan, minta admin untuk mereset data wajah Anda.';
+
+/**
+ * Registers (first time) or refreshes a participant's face template.
+ *
+ * Security rules:
+ * - Every capture must pass the active liveness challenge (anti-spoofing).
+ * - If a template already exists, the new face must match it. A different
+ *   face can only be enrolled after an admin explicitly resets the template.
+ * - A face already enrolled on another account is rejected.
+ */
 export async function registerParticipantFace(
   participantId: string,
-  imageBuffer: Buffer,
-  mimeType: string,
-  filename: string,
+  frames: LivenessFrame[],
+  challengeId: string,
+  actorUserId?: string,
 ): Promise<FaceRegistrationOutcome> {
   const participant = await findParticipantById(participantId);
   if (!participant || participant.status !== 'ACTIVE') {
@@ -70,33 +93,73 @@ export async function registerParticipantFace(
     );
   }
 
-  const extracted = await extractFaceEmbeddingViaService(
-    imageBuffer,
-    mimeType,
-    filename,
+  const steps = consumeLivenessChallenge(
+    challengeId,
+    participant.id,
+    'FACE_REGISTRATION',
   );
+  const liveness = await evaluateLivenessFrames(steps, frames);
 
-  if (extracted.status !== 'face_detected' || !extracted.embedding) {
+  if (!liveness.passed) {
     return {
       registered: false,
-      status: mapDetectionStatusToIssue(extracted.status),
-      reason: extracted.reason,
-      bbox: extracted.bbox,
+      status: liveness.status,
+      reason: liveness.reason,
+      bbox: liveness.bbox,
       registeredAt: null,
       updatedAt: null,
-      message: extracted.message,
+      message: liveness.message,
     };
   }
 
-  const [setting, otherTemplates] = await Promise.all([
-    getOrCreateAttendanceSetting(),
-    listOtherProtectedFaceTemplates(participant.id),
-  ]);
+  const extracted = liveness.center;
+  const embedding = liveness.embedding;
+  const setting = await getOrCreateAttendanceSetting();
 
+  const isUpdate = Boolean(participant.faceTemplate);
+  if (isUpdate) {
+    const existingTemplate = await getProtectedFaceTemplateForVerification(
+      participant.id,
+    );
+    const compatible =
+      existingTemplate &&
+      existingTemplate.modelName === extracted.modelName &&
+      existingTemplate.embeddingDim === embedding.length;
+
+    // Templates from an older recognition model cannot be compared; allow
+    // re-enrolment in that case (still protected by liveness + duplicate check).
+    if (existingTemplate && compatible) {
+      let storedEmbedding: number[];
+      try {
+        storedEmbedding = decryptEmbedding(
+          existingTemplate.encryptedEmbedding,
+          existingTemplate.encryptionIv,
+          existingTemplate.encryptionAuthTag,
+        );
+      } catch {
+        throw new AppError(
+          403,
+          'FACE_UPDATE_REQUIRES_ADMIN',
+          FACE_UPDATE_REQUIRES_ADMIN_MESSAGE,
+        );
+      }
+
+      const similarity = computeCosineSimilarity(embedding, storedEmbedding);
+      if (similarity < setting.faceMatchThreshold) {
+        throw new AppError(
+          403,
+          'FACE_UPDATE_REQUIRES_ADMIN',
+          FACE_UPDATE_REQUIRES_ADMIN_MESSAGE,
+        );
+      }
+    }
+  }
+
+  const otherTemplates = await listOtherProtectedFaceTemplates(participant.id);
   for (const other of otherTemplates) {
     if (
       other.modelName !== extracted.modelName ||
-      other.embeddingDim !== extracted.embedding.length
+      other.embeddingDim !== embedding.length
     ) {
       continue;
     }
@@ -112,10 +175,7 @@ export async function registerParticipantFace(
       continue;
     }
 
-    const similarity = computeCosineSimilarity(
-      extracted.embedding,
-      otherEmbedding,
-    );
+    const similarity = computeCosineSimilarity(embedding, otherEmbedding);
     if (similarity >= setting.faceMatchThreshold) {
       throw AppError.conflict(
         'Wajah ini sudah terdaftar pada akun peserta lain. Satu wajah hanya dapat digunakan untuk satu akun.',
@@ -124,7 +184,7 @@ export async function registerParticipantFace(
     }
   }
 
-  const encrypted = encryptEmbedding(extracted.embedding);
+  const encrypted = encryptEmbedding(embedding);
   const saved = await upsertProtectedFaceTemplate({
     participantId: participant.id,
     encryptedEmbedding: encrypted.encryptedEmbedding,
@@ -132,7 +192,18 @@ export async function registerParticipantFace(
     encryptionAuthTag: encrypted.encryptionAuthTag,
     detectorName: extracted.detectorName,
     modelName: extracted.modelName,
-    embeddingDim: extracted.embeddingDim ?? extracted.embedding.length,
+    embeddingDim: extracted.embeddingDim ?? embedding.length,
+    qualityScore: extracted.confidence,
+  });
+
+  await createFaceAuditLog({
+    participantId: participant.id,
+    actorUserId: actorUserId ?? participant.userId,
+    action: isUpdate ? 'SELF_UPDATE' : 'INITIAL_ENROLL',
+    reason: isUpdate
+      ? 'Pembaruan foto wajah oleh peserta (terverifikasi).'
+      : 'Pendaftaran wajah pertama kali.',
+    modelName: extracted.modelName,
     qualityScore: extracted.confidence,
   });
 
@@ -143,55 +214,31 @@ export async function registerParticipantFace(
     bbox: extracted.bbox,
     registeredAt: saved.registeredAt.toISOString(),
     updatedAt: saved.updatedAt.toISOString(),
-    message: 'Wajah berhasil didaftarkan.',
+    message: isUpdate
+      ? 'Data wajah berhasil diperbarui.'
+      : 'Wajah berhasil didaftarkan.',
   };
 }
 
-export async function verifyParticipantFaceInternal(
+/**
+ * Compares an already-extracted embedding with the participant's stored template.
+ */
+export async function matchEmbeddingWithParticipantTemplate(
   participantId: string,
-  imageBuffer: Buffer,
-  mimeType: string,
-  filename: string,
+  extracted: {
+    modelName: string;
+    embedding: number[];
+    bbox: NormalizedFaceBox | null;
+  },
 ): Promise<InternalFaceVerificationOutcome> {
-  const participant = await findParticipantById(participantId);
-  if (!participant || participant.status !== 'ACTIVE') {
-    return {
-      status: 'unknown_participant',
-      reason: 'participant_unavailable',
-      matched: false,
-      bbox: null,
-      message: 'Peserta tidak ditemukan atau status kepesertaan nonaktif.',
-      similarityScore: null,
-      threshold: null,
-    };
-  }
-
-  const template = await getProtectedFaceTemplateForVerification(participant.id);
+  const template = await getProtectedFaceTemplateForVerification(participantId);
   if (!template) {
     return {
       status: 'unknown_participant',
       reason: 'face_not_registered',
       matched: false,
-      bbox: null,
-      message: 'Data wajah peserta belum terdaftar di sistem.',
-      similarityScore: null,
-      threshold: null,
-    };
-  }
-
-  const extracted = await extractFaceEmbeddingViaService(
-    imageBuffer,
-    mimeType,
-    filename,
-  );
-
-  if (extracted.status !== 'face_detected' || !extracted.embedding) {
-    return {
-      status: mapDetectionStatusToIssue(extracted.status),
-      reason: extracted.reason,
-      matched: false,
       bbox: extracted.bbox,
-      message: extracted.message,
+      message: 'Data wajah peserta belum terdaftar di sistem.',
       similarityScore: null,
       threshold: null,
     };
@@ -236,6 +283,62 @@ export async function verifyParticipantFaceInternal(
     similarityScore: similarity,
     threshold,
   };
+}
+
+export async function verifyParticipantFaceInternal(
+  participantId: string,
+  imageBuffer: Buffer,
+  mimeType: string,
+  filename: string,
+): Promise<InternalFaceVerificationOutcome> {
+  const participant = await findParticipantById(participantId);
+  if (!participant || participant.status !== 'ACTIVE') {
+    return {
+      status: 'unknown_participant',
+      reason: 'participant_unavailable',
+      matched: false,
+      bbox: null,
+      message: 'Peserta tidak ditemukan atau status kepesertaan nonaktif.',
+      similarityScore: null,
+      threshold: null,
+    };
+  }
+
+  if (!participant.faceTemplate) {
+    return {
+      status: 'unknown_participant',
+      reason: 'face_not_registered',
+      matched: false,
+      bbox: null,
+      message: 'Data wajah peserta belum terdaftar di sistem.',
+      similarityScore: null,
+      threshold: null,
+    };
+  }
+
+  const extracted = await extractFaceEmbeddingViaService(
+    imageBuffer,
+    mimeType,
+    filename,
+  );
+
+  if (extracted.status !== 'face_detected' || !extracted.embedding) {
+    return {
+      status: mapDetectionStatusToIssue(extracted.status),
+      reason: extracted.reason,
+      matched: false,
+      bbox: extracted.bbox,
+      message: extracted.message,
+      similarityScore: null,
+      threshold: null,
+    };
+  }
+
+  return matchEmbeddingWithParticipantTemplate(participant.id, {
+    modelName: extracted.modelName,
+    embedding: extracted.embedding,
+    bbox: extracted.bbox,
+  });
 }
 
 /**

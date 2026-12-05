@@ -345,9 +345,14 @@ async function runTests() {
       () =>
         markParticipantAttendance(
           p1.id,
-          Buffer.from([0xff, 0xd8, 0xff]),
-          'image/jpeg',
-          'test.jpg',
+          [
+            {
+              buffer: Buffer.from([0xff, 0xd8, 0xff]),
+              mimeType: 'image/jpeg',
+              filename: 'test.jpg',
+            },
+          ],
+          '00000000-0000-0000-0000-000000000000',
           { requestedType: 'CHECK_IN', now },
         ),
       (err) =>

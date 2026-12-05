@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { getOrCreateAttendanceSetting } from '../repositories/settingsRepository.js';
-import { getWibDateTimeParts } from '../utils/dateWib.js';
+import { getWibDateTimeParts, parseHhMmToMinutes } from '../utils/dateWib.js';
 import { getApprovedPermissionKind } from '../utils/attendanceStatusLabel.js';
 import { toPublicAttendanceRules } from './attendanceRules.js';
 
@@ -18,6 +18,7 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
     checkedOutToday,
     outsideLocationToday,
     pendingPermissions,
+    forgotCheckOutPreviousCount,
     setting,
     recentRows,
     recentPermissions,
@@ -56,6 +57,14 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
     }),
     prisma.permissionRequest.count({
       where: { status: 'PENDING' },
+    }),
+    prisma.attendance.count({
+      where: {
+        attendanceDate: { lt: todayDate },
+        checkInAt: { not: null },
+        checkOutAt: null,
+        status: { in: ['PRESENT', 'LATE'] },
+      },
     }),
     getOrCreateAttendanceSetting(),
     prisma.attendance.findMany({
@@ -109,6 +118,11 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
 
   const attendedToday = presentToday + lateToday;
   const notCheckedInToday = Math.max(0, activeParticipants - activeAttendedToday);
+  const workEndMin = parseHhMmToMinutes(setting.workEndTime);
+  const forgotCheckOutToday =
+    wib.minutesOfDay >= workEndMin
+      ? Math.max(0, activeAttendedToday - checkedOutToday)
+      : 0;
 
   return {
     timezone: env.OFFICE_TIMEZONE,
@@ -124,6 +138,8 @@ export async function getAdminOverviewSummary(now: Date = new Date()) {
       checkedOutToday,
       outsideLocationToday,
       pendingPermissions,
+      forgotCheckOutToday,
+      forgotCheckOutPreviousCount,
     },
     recentAttendance: recentRows.map((row) => ({
       id: row.id,

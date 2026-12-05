@@ -14,12 +14,16 @@ export function getTodayAttendance(): Promise<TodayAttendanceSummary> {
 }
 
 export function markAttendanceFrame(
-  imageBlob: Blob,
+  frames: Blob[],
+  challengeId: string,
   type?: AttendanceActionType,
   coords?: { latitude: number; longitude: number },
 ): Promise<AttendanceMarkResponse> {
   const formData = new FormData();
-  formData.append('image', imageBlob, 'frame.jpg');
+  formData.append('challengeId', challengeId);
+  frames.forEach((frame, index) => {
+    formData.append('images', frame, `frame-${index}.jpg`);
+  });
   if (type) {
     formData.append('type', type);
   }

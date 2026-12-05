@@ -3,12 +3,13 @@ import multer from 'multer';
 import { AppError } from '../utils/appError.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const LIVENESS_FILES_COUNT = 3;
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_IMAGE_BYTES,
-    files: 1,
+    files: LIVENESS_FILES_COUNT,
   },
 });
 
@@ -97,6 +98,76 @@ export function uploadSingleFaceImage(
     }
 
     req.file.mimetype = detectedMime;
+    next();
+  });
+}
+
+export function uploadLivenessFaceImages(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  upload.array('images', LIVENESS_FILES_COUNT)(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        next(
+          AppError.badRequest(
+            'Ukuran salah satu gambar terlalu besar. Maksimal 5 MB.',
+            'IMAGE_TOO_LARGE',
+          ),
+        );
+        return;
+      }
+      next(
+        AppError.badRequest(
+          'Unggahan rangkaian gambar wajah tidak valid.',
+          'INVALID_UPLOAD',
+        ),
+      );
+      return;
+    }
+
+    if (err) {
+      next(err);
+      return;
+    }
+
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (files.length !== LIVENESS_FILES_COUNT) {
+      next(
+        AppError.badRequest(
+          `Diperlukan ${LIVENESS_FILES_COUNT} foto wajah untuk pemeriksaan keaslian wajah.`,
+          'LIVENESS_FRAMES_INCOMPLETE',
+        ),
+      );
+      return;
+    }
+
+    for (const file of files) {
+      if (!file.buffer || file.buffer.length === 0) {
+        next(
+          AppError.badRequest(
+            'Salah satu gambar wajah kosong atau rusak.',
+            'IMAGE_REQUIRED',
+          ),
+        );
+        return;
+      }
+
+      const detectedMime = detectImageMimeByMagicBytes(file.buffer);
+      if (!detectedMime) {
+        next(
+          AppError.badRequest(
+            'Format gambar tidak didukung. Gunakan gambar JPEG, PNG, atau WebP.',
+            'UNSUPPORTED_IMAGE_FORMAT',
+          ),
+        );
+        return;
+      }
+
+      file.mimetype = detectedMime;
+    }
+
     next();
   });
 }

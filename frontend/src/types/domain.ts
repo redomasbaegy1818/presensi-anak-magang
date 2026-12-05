@@ -68,6 +68,8 @@ export interface AdminOverviewResponse {
     checkedOutToday: number;
     outsideLocationToday?: number;
     pendingPermissions: number;
+    forgotCheckOutToday?: number;
+    forgotCheckOutPreviousCount?: number;
   };
   recentAttendance: AttendanceRecordItem[];
   recentPermissions: Array<{
@@ -94,9 +96,23 @@ export interface AdminParticipantsListResponse {
   divisions: string[];
 }
 
+export type FaceAuditAction = 'INITIAL_ENROLL' | 'SELF_UPDATE' | 'ADMIN_RESET';
+
+export interface FaceAuditLogItem {
+  id: string;
+  action: FaceAuditAction;
+  reason: string | null;
+  modelName: string | null;
+  qualityScore: number | null;
+  createdAt: string;
+  actorLabel: string;
+  actorRole: 'ADMIN' | 'PARTICIPANT' | null;
+}
+
 export interface AdminParticipantDetailResponse {
   participant: ParticipantProfile;
   recentAttendances: AttendanceRecordItem[];
+  faceAuditLogs?: FaceAuditLogItem[];
 }
 
 export interface AdminParticipantUpdatePayload {
@@ -296,13 +312,29 @@ export interface FaceDetectionResult {
   reason: FaceDetectionReason;
   faceCount: number;
   bbox: FaceBoundingBox | null;
+  yawScore?: number | null;
   message: string;
+}
+
+export type LivenessPurpose = 'ATTENDANCE' | 'FACE_REGISTRATION';
+export type LivenessStep = 'TURN_LEFT' | 'TURN_RIGHT' | 'TURN_ANY';
+
+export interface LivenessChallenge {
+  challengeId: string;
+  steps: LivenessStep[];
+  expiresAt: string;
+  expiresInSeconds: number;
 }
 
 export interface FaceRegistrationResult {
   registered: boolean;
-  status: 'registered' | 'no_face' | 'multiple_faces' | 'insufficient_quality';
-  reason: FaceDetectionReason;
+  status:
+    | 'registered'
+    | 'no_face'
+    | 'multiple_faces'
+    | 'insufficient_quality'
+    | 'liveness_failed';
+  reason: string;
   bbox: FaceBoundingBox | null;
   registeredAt: string | null;
   updatedAt: string | null;
@@ -315,7 +347,8 @@ export type FaceVerificationState =
   | 'unknown_participant'
   | 'no_face'
   | 'multiple_faces'
-  | 'insufficient_quality';
+  | 'insufficient_quality'
+  | 'liveness_failed';
 
 export interface FaceVerificationResult {
   status: FaceVerificationState;
@@ -367,6 +400,11 @@ export interface TodayAttendanceSummary {
     startDate: string;
     endDate: string;
   } | null;
+  checkoutReminder?: {
+    dueToday: boolean;
+    checkOutEndTime: string;
+    missedDates: string[];
+  };
 }
 
 export type PermissionType = 'IZIN' | 'SAKIT';

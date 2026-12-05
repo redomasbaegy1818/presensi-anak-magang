@@ -12,6 +12,7 @@ import {
   getAdminParticipantDetail,
   getAdminParticipantsList,
   removeParticipantSafelyByAdmin,
+  resetParticipantFaceByAdmin,
   setParticipantStatusByAdmin,
 } from '../services/adminParticipantService.js';
 import {
@@ -114,6 +115,15 @@ export async function handleCreateParticipantResetLink(
     req.authUser.userId,
   );
   res.status(201).json(result);
+}
+
+export async function handleResetParticipantFace(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const id = String(req.params.id ?? '');
+  const result = await resetParticipantFaceByAdmin(id, req.authUser?.userId);
+  res.status(200).json(result);
 }
 
 export async function handleListAdminAttendance(

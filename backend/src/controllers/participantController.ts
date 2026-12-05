@@ -10,10 +10,16 @@ import {
   markParticipantAttendance,
   type AttendanceActionType,
 } from '../services/attendanceService.js';
+import { probeFacePoseViaService } from '../services/faceServiceClient.js';
 import {
   registerParticipantFace,
   verifyParticipantFace,
 } from '../services/faceVerificationService.js';
+import {
+  issueLivenessChallenge,
+  type LivenessFrame,
+  type LivenessPurpose,
+} from '../services/livenessService.js';
 import {
   getParticipantPermissionsList,
   submitParticipantPermission,
@@ -55,7 +61,31 @@ export async function handleGetParticipantProfile(
   });
 }
 
-export async function handleRegisterParticipantFace(
+function extractUploadedLivenessFrames(req: Request): LivenessFrame[] {
+  const files = Array.isArray(req.files) ? req.files : [];
+  if (files.length === 0) {
+    throw AppError.badRequest('Gambar wajah wajib dikirimkan.', 'IMAGE_REQUIRED');
+  }
+  return files.map((file) => ({
+    buffer: file.buffer,
+    mimeType: file.mimetype,
+    filename: file.originalname,
+  }));
+}
+
+export async function handleIssueLivenessChallenge(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.authUser?.participant) {
+    throw AppError.forbidden('Akun peserta tidak ditemukan.');
+  }
+  const { purpose } = req.query as { purpose: LivenessPurpose };
+  const challenge = issueLivenessChallenge(req.authUser.participant.id, purpose);
+  res.status(200).json(challenge);
+}
+
+export async function handleProbeLivenessPose(
   req: Request,
   res: Response,
 ): Promise<void> {
@@ -66,11 +96,30 @@ export async function handleRegisterParticipantFace(
     throw AppError.badRequest('Gambar wajah wajib dikirimkan.', 'IMAGE_REQUIRED');
   }
 
-  const outcome = await registerParticipantFace(
-    req.authUser.participant.id,
+  const result = await probeFacePoseViaService(
     req.file.buffer,
     req.file.mimetype,
     req.file.originalname,
+  );
+
+  res.status(200).json(result);
+}
+
+export async function handleRegisterParticipantFace(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.authUser?.participant) {
+    throw AppError.forbidden('Akun peserta tidak ditemukan.');
+  }
+  const frames = extractUploadedLivenessFrames(req);
+  const { challengeId } = req.body as { challengeId: string };
+
+  const outcome = await registerParticipantFace(
+    req.authUser.participant.id,
+    frames,
+    challengeId,
+    req.authUser.userId,
   );
 
   res.status(200).json(outcome);
@@ -116,20 +165,18 @@ export async function handleMarkAttendance(
   if (!req.authUser?.participant) {
     throw AppError.forbidden('Akun peserta tidak ditemukan.');
   }
-  if (!req.file) {
-    throw AppError.badRequest('Gambar wajah wajib dikirimkan.', 'IMAGE_REQUIRED');
-  }
+  const frames = extractUploadedLivenessFrames(req);
 
   const body = req.body as {
+    challengeId: string;
     type?: AttendanceActionType;
     latitude?: number;
     longitude?: number;
   };
   const result = await markParticipantAttendance(
     req.authUser.participant.id,
-    req.file.buffer,
-    req.file.mimetype,
-    req.file.originalname,
+    frames,
+    body.challengeId,
     {
       requestedType: body.type,
       latitude: body.latitude,
