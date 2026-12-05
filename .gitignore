@@ -27,7 +27,6 @@ venv/
 # Private storage & models
 storage/
 **/storage/
-face-service/models/*.onnx
 face-service/models/*.bin
 
 # Logs & OS
