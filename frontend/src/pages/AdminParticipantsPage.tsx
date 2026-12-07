@@ -13,6 +13,7 @@ import {
   Select,
   type TableColumn,
 } from '../components/ui/index.ts';
+import { DeleteParticipantModal } from '../forms/DeleteParticipantModal.tsx';
 import { ParticipantEditModal } from '../forms/ParticipantEditModal.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
@@ -189,13 +190,13 @@ export default function AdminParticipantsPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (confirmNimNis: string) => {
     if (!deleteTarget) return;
     setDeleteSubmitting(true);
     setDeleteError(null);
 
     try {
-      const res = await deleteAdminParticipant(deleteTarget.id);
+      const res = await deleteAdminParticipant(deleteTarget.id, confirmNimNis);
       const removedLastOnPage = rows.length === 1 && page > 1;
       setDeleteTarget(null);
       setFeedbackBanner(res.message);
@@ -520,64 +521,20 @@ export default function AdminParticipantsPage() {
         )}
       </Modal>
 
-      <Modal
-        open={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteSubmitting) setDeleteTarget(null);
+      <DeleteParticipantModal
+        participant={deleteTarget}
+        submitting={deleteSubmitting}
+        error={deleteError}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={(confirmNimNis) => {
+          void handleConfirmDelete(confirmNimNis);
         }}
-        title="Hapus Akun Peserta Permanen"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              disabled={deleteSubmitting}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Batal
-            </Button>
-            {deleteError && deleteTarget?.status === 'ACTIVE' && (
-              <Button
-                variant="secondary"
-                disabled={deleteSubmitting}
-                onClick={() => {
-                  const target = deleteTarget;
-                  setDeleteTarget(null);
-                  setDeleteError(null);
-                  setStatusTarget(target);
-                }}
-              >
-                Nonaktifkan Saja
-              </Button>
-            )}
-            <Button
-              variant="danger"
-              loading={deleteSubmitting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              Hapus Permanen
-            </Button>
-          </>
-        }
-      >
-        {deleteTarget && (
-          <div className="space-y-3">
-            {deleteError && (
-              <Alert tone="danger" title="Penghapusan Ditolak">
-                {deleteError}
-              </Alert>
-            )}
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              Anda akan menghapus akun{' '}
-              <strong>{deleteTarget.fullName}</strong> ({deleteTarget.nimNis})
-              beserta data login dan pendaftaran wajahnya secara permanen.
-            </p>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Penghapusan permanen hanya berlaku untuk peserta yang belum
-              memiliki catatan presensi agar rekap laporan kantor tetap utuh.
-            </p>
-          </div>
-        )}
-      </Modal>
+        onDeactivateInstead={(target) => {
+          setDeleteTarget(null);
+          setDeleteError(null);
+          setStatusTarget(target);
+        }}
+      />
     </div>
   );
 }

@@ -98,7 +98,8 @@ export async function handleDeleteAdminParticipant(
   res: Response,
 ): Promise<void> {
   const id = String(req.params.id ?? '');
-  const result = await removeParticipantSafelyByAdmin(id);
+  const { confirmNimNis } = req.body as { confirmNimNis: string };
+  const result = await removeParticipantSafelyByAdmin(id, confirmNimNis);
   res.status(200).json(result);
 }
 

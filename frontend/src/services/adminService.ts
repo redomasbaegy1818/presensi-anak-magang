@@ -86,11 +86,13 @@ export function updateAdminParticipantStatus(
 
 export function deleteAdminParticipant(
   id: string,
+  confirmNimNis: string,
 ): Promise<{ deletedParticipantId: string; message: string }> {
   return apiRequest<{ deletedParticipantId: string; message: string }>(
     `/admin/participants/${encodeURIComponent(id)}`,
     {
       method: 'DELETE',
+      body: { confirmNimNis },
     },
   );
 }

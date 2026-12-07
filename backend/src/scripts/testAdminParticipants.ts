@@ -241,20 +241,41 @@ async function runTests() {
       },
     });
 
-    const deleteBlockedRes = await fetch(
+    const deleteWrongConfirmRes = await fetch(
       `${baseUrl}/admin/participants/${p1.id}`,
       {
         method: 'DELETE',
-        headers: { Cookie: adminCookie },
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirmNimNis: 'WRONG-NIM' }),
       },
     );
-    assert.equal(deleteBlockedRes.status, 409);
+    assert.equal(deleteWrongConfirmRes.status, 400);
+
+    const deleteWithAttendanceRes = await fetch(
+      `${baseUrl}/admin/participants/${p1.id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirmNimNis: p1.nimNis }),
+      },
+    );
+    assert.equal(deleteWithAttendanceRes.status, 200);
 
     const deleteUnusedRes = await fetch(
       `${baseUrl}/admin/participants/${p2.id}`,
       {
         method: 'DELETE',
-        headers: { Cookie: adminCookie },
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirmNimNis: p2.nimNis }),
       },
     );
     assert.equal(deleteUnusedRes.status, 200);
@@ -266,10 +287,6 @@ async function runTests() {
       },
     );
     assert.equal(checkDeletedRes.status, 404);
-
-    await prisma.attendance.deleteMany({
-      where: { participantId: p1.id },
-    });
 
     console.log('SEMUA TEST ADMIN PARTICIPANT MANAGEMENT LOLOS.');
   } finally {

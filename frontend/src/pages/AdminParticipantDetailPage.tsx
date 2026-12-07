@@ -12,6 +12,7 @@ import {
   Pagination,
   type TableColumn,
 } from '../components/ui/index.ts';
+import { DeleteParticipantModal } from '../forms/DeleteParticipantModal.tsx';
 import { ParticipantEditModal } from '../forms/ParticipantEditModal.tsx';
 import { useAuth } from '../hooks/useAuth.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
@@ -196,13 +197,13 @@ export default function AdminParticipantDetailPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (confirmNimNis: string) => {
     if (!participant) return;
     setDeleteSubmitting(true);
     setDeleteError(null);
 
     try {
-      const res = await deleteAdminParticipant(participant.id);
+      const res = await deleteAdminParticipant(participant.id, confirmNimNis);
       showToast({
         tone: 'warning',
         title: 'Peserta Dihapus',
@@ -605,48 +606,20 @@ export default function AdminParticipantDetailPage() {
         </p>
       </Modal>
 
-      <Modal
-        open={deleteModalOpen}
-        onClose={() => {
-          if (!deleteSubmitting) setDeleteModalOpen(false);
+      <DeleteParticipantModal
+        participant={deleteModalOpen ? participant : null}
+        submitting={deleteSubmitting}
+        error={deleteError}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={(confirmNimNis) => {
+          void handleConfirmDelete(confirmNimNis);
         }}
-        title="Hapus Akun Peserta Secara Permanen"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              disabled={deleteSubmitting}
-              onClick={() => setDeleteModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button
-              variant="danger"
-              loading={deleteSubmitting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              Hapus Permanen
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          {deleteError && (
-            <Alert tone="danger" title="Penghapusan Dibatalkan">
-              {deleteError}
-            </Alert>
-          )}
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            Anda akan menghapus permanen akun{' '}
-            <strong>{participant.fullName}</strong> ({participant.nimNis}) beserta
-            data login dan pendaftaran wajahnya.
-          </p>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Hapus permanen hanya diperbolehkan untuk peserta yang belum memiliki
-            catatan presensi. Tindakan ini tidak dapat dibatalkan.
-          </p>
-        </div>
-      </Modal>
+        onDeactivateInstead={() => {
+          setDeleteModalOpen(false);
+          setDeleteError(null);
+          setStatusModalOpen(true);
+        }}
+      />
 
       <Modal
         open={resetModalOpen}

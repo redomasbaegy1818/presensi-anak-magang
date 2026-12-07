@@ -93,6 +93,13 @@ export const adminParticipantStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE']),
 });
 
+export const adminDeleteParticipantSchema = z.object({
+  confirmNimNis: z
+    .string({ required_error: 'NIM/NIS konfirmasi wajib diisi.' })
+    .trim()
+    .min(1, 'NIM/NIS konfirmasi wajib diisi.'),
+});
+
 const DATE_FILTER_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 

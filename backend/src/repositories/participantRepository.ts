@@ -297,12 +297,24 @@ export async function updateParticipantStatus(
   });
 }
 
-async function purgeParticipantWithoutAttendance(
+async function purgeParticipantCascade(
   tx: Prisma.TransactionClient,
   participantId: string,
   userId: string,
 ) {
+  await tx.attendanceCorrectionLog.deleteMany({
+    where: { attendance: { participantId } },
+  });
+  await tx.attendanceEvidence.deleteMany({
+    where: { attendance: { participantId } },
+  });
+  await tx.attendance.deleteMany({
+    where: { participantId },
+  });
   await tx.permissionRequest.deleteMany({
+    where: { participantId },
+  });
+  await tx.faceAuditLog.deleteMany({
     where: { participantId },
   });
   await tx.faceTemplate.deleteMany({
@@ -319,7 +331,10 @@ async function purgeParticipantWithoutAttendance(
   });
 }
 
-export async function deleteParticipantIfNoAttendance(participantId: string) {
+export async function deleteParticipantPermanently(
+  participantId: string,
+  confirmNimNis: string,
+) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.participant.findUnique({
       where: { id: participantId },
@@ -335,19 +350,25 @@ export async function deleteParticipantIfNoAttendance(participantId: string) {
       return { status: 'NOT_FOUND' as const };
     }
 
-    const attendanceCount = await tx.attendance.count({
-      where: { participantId: existing.id },
-    });
-    if (attendanceCount > 0) {
-      return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
+    if (normalizeNimNis(confirmNimNis) !== existing.nimNis) {
+      return {
+        status: 'CONFIRMATION_MISMATCH' as const,
+        expectedNimNis: existing.nimNis,
+      };
     }
 
-    await purgeParticipantWithoutAttendance(tx, existing.id, existing.userId);
+    const evidences = await tx.attendanceEvidence.findMany({
+      where: { attendance: { participantId: existing.id } },
+      select: { storageKey: true },
+    });
+
+    await purgeParticipantCascade(tx, existing.id, existing.userId);
 
     return {
       status: 'DELETED' as const,
       fullName: existing.fullName,
       nimNis: existing.nimNis,
+      evidenceKeys: evidences.map((item) => item.storageKey),
     };
   });
 }
@@ -382,7 +403,7 @@ export async function deleteIncompleteParticipantRegistration(
       return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
     }
 
-    await purgeParticipantWithoutAttendance(tx, existing.id, existing.userId);
+    await purgeParticipantCascade(tx, existing.id, existing.userId);
 
     return {
       status: 'DELETED' as const,

@@ -6,7 +6,7 @@ import {
   listFaceAuditLogsForParticipant,
 } from '../repositories/faceTemplateRepository.js';
 import {
-  deleteParticipantIfNoAttendance,
+  deleteParticipantPermanently,
   findDuplicateParticipantConflicts,
   findParticipantById,
   findParticipantDetailForAdmin,
@@ -24,6 +24,7 @@ import type {
   AdminUpdateParticipantInput,
 } from '../validation/adminSchemas.js';
 import { buildPasswordResetUrl } from './authService.js';
+import { deletePrivateEvidenceFile } from './evidenceStorageService.js';
 
 function mapParticipantDto(p: {
   id: string;
@@ -227,23 +228,32 @@ export async function setParticipantStatusByAdmin(
   };
 }
 
-export async function removeParticipantSafelyByAdmin(id: string) {
-  const outcome = await deleteParticipantIfNoAttendance(id);
+export async function removeParticipantSafelyByAdmin(
+  id: string,
+  confirmNimNis: string,
+) {
+  const outcome = await deleteParticipantPermanently(id, confirmNimNis);
 
   if (outcome.status === 'NOT_FOUND') {
     throw AppError.notFound('Data peserta magang tidak ditemukan.');
   }
 
-  if (outcome.status === 'HAS_ATTENDANCE') {
-    throw AppError.conflict(
-      'Peserta tidak dapat dihapus permanen karena sudah memiliki catatan presensi. Gunakan fitur Nonaktifkan untuk menutup akses tanpa menghilangkan riwayat laporan.',
-      'PARTICIPANT_HAS_ATTENDANCE',
+  if (outcome.status === 'CONFIRMATION_MISMATCH') {
+    throw AppError.badRequest(
+      'NIM/NIS konfirmasi tidak sesuai dengan peserta yang akan dihapus.',
+      'DELETE_CONFIRMATION_MISMATCH',
+    );
+  }
+
+  if (outcome.evidenceKeys.length > 0) {
+    await Promise.allSettled(
+      outcome.evidenceKeys.map((key) => deletePrivateEvidenceFile(key)),
     );
   }
 
   return {
     deletedParticipantId: id,
-    message: `Peserta ${outcome.fullName} (${outcome.nimNis}) berhasil dihapus permanen.`,
+    message: `Peserta ${outcome.fullName} (${outcome.nimNis}) beserta seluruh riwayatnya berhasil dihapus permanen.`,
   };
 }
 

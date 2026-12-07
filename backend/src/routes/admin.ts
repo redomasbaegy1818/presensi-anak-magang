@@ -25,6 +25,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   adminAttendanceQuerySchema,
   adminCorrectAttendanceSchema,
+  adminDeleteParticipantSchema,
   adminEvidenceParamsSchema,
   adminParticipantsQuerySchema,
   adminParticipantStatusSchema,
@@ -67,7 +68,7 @@ adminRouter.patch(
 );
 adminRouter.delete(
   '/participants/:id',
-  validateRequest({ params: idParamSchema }),
+  validateRequest({ params: idParamSchema, body: adminDeleteParticipantSchema }),
   asyncHandler(handleDeleteAdminParticipant),
 );
 adminRouter.post(
