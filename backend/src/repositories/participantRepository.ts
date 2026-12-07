@@ -326,6 +326,9 @@ async function purgeParticipantCascade(
   await tx.session.deleteMany({
     where: { userId },
   });
+  await tx.passwordResetToken.deleteMany({
+    where: { userId },
+  });
   await tx.user.delete({
     where: { id: userId },
   });

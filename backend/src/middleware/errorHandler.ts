@@ -1,7 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { env } from '../config/env.js';
 import { AppError } from '../utils/appError.js';
 
 const PRISMA_UNAVAILABLE_CODES = new Set(['P1001', 'P1002', 'P1008', 'P1017']);
@@ -62,9 +61,7 @@ export function errorHandler(
     return;
   }
 
-  if (env.NODE_ENV !== 'production') {
-    console.error(err);
-  }
+  console.error('[INTERNAL_SERVER_ERROR]', err);
 
   res.status(500).json({
     error: 'INTERNAL_SERVER_ERROR',
