@@ -338,80 +338,92 @@ export async function deleteParticipantPermanently(
   participantId: string,
   confirmNimNis: string,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.participant.findUnique({
-      where: { id: participantId },
-      select: {
-        id: true,
-        userId: true,
-        fullName: true,
-        nimNis: true,
-      },
-    });
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.participant.findUnique({
+        where: { id: participantId },
+        select: {
+          id: true,
+          userId: true,
+          fullName: true,
+          nimNis: true,
+        },
+      });
 
-    if (!existing) {
-      return { status: 'NOT_FOUND' as const };
-    }
+      if (!existing) {
+        return { status: 'NOT_FOUND' as const };
+      }
 
-    if (normalizeNimNis(confirmNimNis) !== existing.nimNis) {
+      if (normalizeNimNis(confirmNimNis) !== existing.nimNis) {
+        return {
+          status: 'CONFIRMATION_MISMATCH' as const,
+          expectedNimNis: existing.nimNis,
+        };
+      }
+
+      const evidences = await tx.attendanceEvidence.findMany({
+        where: { attendance: { participantId: existing.id } },
+        select: { storageKey: true },
+      });
+
+      await purgeParticipantCascade(tx, existing.id, existing.userId);
+
       return {
-        status: 'CONFIRMATION_MISMATCH' as const,
-        expectedNimNis: existing.nimNis,
+        status: 'DELETED' as const,
+        fullName: existing.fullName,
+        nimNis: existing.nimNis,
+        evidenceKeys: evidences.map((item) => item.storageKey),
       };
-    }
-
-    const evidences = await tx.attendanceEvidence.findMany({
-      where: { attendance: { participantId: existing.id } },
-      select: { storageKey: true },
-    });
-
-    await purgeParticipantCascade(tx, existing.id, existing.userId);
-
-    return {
-      status: 'DELETED' as const,
-      fullName: existing.fullName,
-      nimNis: existing.nimNis,
-      evidenceKeys: evidences.map((item) => item.storageKey),
-    };
-  });
+    },
+    {
+      maxWait: 10_000,
+      timeout: 20_000,
+    },
+  );
 }
 
 export async function deleteIncompleteParticipantRegistration(
   participantId: string,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.participant.findUnique({
-      where: { id: participantId },
-      select: {
-        id: true,
-        userId: true,
-        fullName: true,
-        nimNis: true,
-        faceTemplate: { select: { id: true } },
-      },
-    });
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.participant.findUnique({
+        where: { id: participantId },
+        select: {
+          id: true,
+          userId: true,
+          fullName: true,
+          nimNis: true,
+          faceTemplate: { select: { id: true } },
+        },
+      });
 
-    if (!existing) {
-      return { status: 'NOT_FOUND' as const };
-    }
+      if (!existing) {
+        return { status: 'NOT_FOUND' as const };
+      }
 
-    if (existing.faceTemplate) {
-      return { status: 'ALREADY_REGISTERED' as const };
-    }
+      if (existing.faceTemplate) {
+        return { status: 'ALREADY_REGISTERED' as const };
+      }
 
-    const attendanceCount = await tx.attendance.count({
-      where: { participantId: existing.id },
-    });
-    if (attendanceCount > 0) {
-      return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
-    }
+      const attendanceCount = await tx.attendance.count({
+        where: { participantId: existing.id },
+      });
+      if (attendanceCount > 0) {
+        return { status: 'HAS_ATTENDANCE' as const, attendanceCount };
+      }
 
-    await purgeParticipantCascade(tx, existing.id, existing.userId);
+      await purgeParticipantCascade(tx, existing.id, existing.userId);
 
-    return {
-      status: 'DELETED' as const,
-      fullName: existing.fullName,
-      nimNis: existing.nimNis,
-    };
-  });
+      return {
+        status: 'DELETED' as const,
+        fullName: existing.fullName,
+        nimNis: existing.nimNis,
+      };
+    },
+    {
+      maxWait: 10_000,
+      timeout: 20_000,
+    },
+  );
 }
