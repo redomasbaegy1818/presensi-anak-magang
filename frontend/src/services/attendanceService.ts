@@ -35,6 +35,7 @@ export function markAttendanceFrame(
   return apiRequest<AttendanceMarkResponse>('/participant/attendance/mark', {
     method: 'POST',
     body: formData,
+    timeoutMs: 35_000,
   });
 }
 

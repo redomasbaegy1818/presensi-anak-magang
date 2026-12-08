@@ -486,14 +486,86 @@ export default function AttendancePage() {
       setStatusMessage(
         'Tahan posisi sejenak, sistem sedang memproses presensi Anda.',
       );
-      const result = await markAttendanceFrame(
-        frames,
-        challengeId,
-        selectedType,
-        coords
-          ? { latitude: coords.latitude, longitude: coords.longitude }
-          : undefined,
-      );
+      const coordPayload = coords
+        ? { latitude: coords.latitude, longitude: coords.longitude }
+        : undefined;
+      let result: AttendanceMarkResponse;
+      try {
+        result = await markAttendanceFrame(
+          frames,
+          challengeId,
+          selectedType,
+          coordPayload,
+        );
+      } catch (firstErr) {
+        const isTransient =
+          firstErr instanceof ApiError &&
+          (firstErr.status === 0 ||
+            firstErr.status === 408 ||
+            firstErr.status >= 502);
+        if (!isTransient) throw firstErr;
+
+        try {
+          result = await markAttendanceFrame(
+            frames,
+            challengeId,
+            selectedType,
+            coordPayload,
+          );
+        } catch (retryErr) {
+          const stillTransient =
+            retryErr instanceof ApiError &&
+            (retryErr.status === 0 ||
+              retryErr.status === 408 ||
+              retryErr.status >= 502);
+          if (!stillTransient) throw retryErr;
+
+          const latest = await getTodayAttendance().catch(() => null);
+          const rec = latest?.todayRecord;
+          const recordedNow =
+            rec &&
+            (selectedType === 'CHECK_IN'
+              ? Boolean(rec.checkInAt)
+              : Boolean(rec.checkOutAt));
+          if (recordedNow && rec) {
+            const msg =
+              selectedType === 'CHECK_IN'
+                ? rec.status === 'LATE'
+                  ? 'Presensi masuk berhasil dicatat dengan status Terlambat.'
+                  : 'Presensi masuk Anda berhasil dicatat tepat waktu.'
+                : 'Presensi pulang Anda berhasil dicatat.';
+            result = {
+              recorded: true,
+              verificationStatus: 'verified',
+              message: msg,
+              attendance: {
+                id: rec.id,
+                participantName: rec.participantName,
+                attendanceType: selectedType,
+                attendanceDate: rec.attendanceDate,
+                recordedAt:
+                  (selectedType === 'CHECK_IN'
+                    ? rec.checkInAt
+                    : rec.checkOutAt) ?? new Date().toISOString(),
+                checkInAt: rec.checkInAt,
+                checkOutAt: rec.checkOutAt,
+                distanceMeters:
+                  selectedType === 'CHECK_IN'
+                    ? rec.checkInDistanceMeters
+                    : rec.checkOutDistanceMeters,
+                isOutsideLocation:
+                  selectedType === 'CHECK_IN'
+                    ? rec.checkInOutsideLocation
+                    : rec.checkOutOutsideLocation,
+                status: rec.status,
+                confirmationMessage: msg,
+              },
+            };
+          } else {
+            throw retryErr;
+          }
+        }
+      }
 
       if (result.recorded && result.attendance) {
         stopCamera();

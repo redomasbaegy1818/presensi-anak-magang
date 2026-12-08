@@ -12,7 +12,10 @@ import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { useToast } from '../hooks/useToast.ts';
 import { useWebcam } from '../hooks/useWebcam.ts';
 import { ApiError } from '../services/apiClient.ts';
-import { cancelParticipantRegistrationRequest } from '../services/authService.ts';
+import {
+  cancelParticipantRegistrationRequest,
+  getAuthSession,
+} from '../services/authService.ts';
 import { registerParticipantFaceFrame } from '../services/faceService.ts';
 import type {
   FaceBoundingBox,
@@ -128,7 +131,41 @@ export default function FaceRegistrationPage() {
       setStatusMessage(
         'Tahan posisi sejenak, sistem sedang memeriksa keaslian dan menyimpan profil wajah.',
       );
-      const result = await registerParticipantFaceFrame(frames, challengeId);
+      let result: FaceRegistrationResult;
+      try {
+        result = await registerParticipantFaceFrame(frames, challengeId);
+      } catch (firstErr) {
+        const isTransient =
+          firstErr instanceof ApiError &&
+          (firstErr.status === 0 ||
+            firstErr.status === 408 ||
+            firstErr.status >= 502);
+        if (!isTransient) throw firstErr;
+        try {
+          result = await registerParticipantFaceFrame(frames, challengeId);
+        } catch (retryErr) {
+          const stillTransient =
+            retryErr instanceof ApiError &&
+            (retryErr.status === 0 ||
+              retryErr.status === 408 ||
+              retryErr.status >= 502);
+          if (!stillTransient) throw retryErr;
+          const session = await getAuthSession().catch(() => null);
+          if (session?.authenticated && session.user?.participant?.faceRegistered) {
+            result = {
+              registered: true,
+              status: 'registered',
+              reason: 'ok',
+              bbox: null,
+              registeredAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              message: 'Wajah berhasil didaftarkan.',
+            };
+          } else {
+            throw retryErr;
+          }
+        }
+      }
       await applyOutcome(result);
     } catch (error) {
       setDetectedBox(null);

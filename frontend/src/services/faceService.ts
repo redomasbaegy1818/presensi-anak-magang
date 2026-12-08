@@ -60,6 +60,7 @@ export function registerParticipantFaceFrame(
   return apiRequest<FaceRegistrationResult>('/participant/face/register', {
     method: 'POST',
     body: buildLivenessFormData(frames, challengeId),
+    timeoutMs: 35_000,
   });
 }
 
