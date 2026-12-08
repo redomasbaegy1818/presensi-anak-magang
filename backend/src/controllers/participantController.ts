@@ -82,6 +82,7 @@ export async function handleIssueLivenessChallenge(
   }
   const { purpose } = req.query as { purpose: LivenessPurpose };
   const challenge = issueLivenessChallenge(req.authUser.participant.id, purpose);
+  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(challenge);
 }
 

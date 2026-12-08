@@ -27,6 +27,9 @@ export function requestLivenessChallenge(
 ): Promise<LivenessChallenge> {
   return apiRequest<LivenessChallenge>(
     `/participant/face/liveness-challenge?purpose=${encodeURIComponent(purpose)}`,
+    {
+      cache: 'no-store',
+    },
   );
 }
 

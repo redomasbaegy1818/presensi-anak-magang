@@ -10,7 +10,9 @@ import type {
 import { apiRequest } from './apiClient.ts';
 
 export function getAuthSession(): Promise<SessionSummary> {
-  return apiRequest<SessionSummary>('/auth/session');
+  return apiRequest<SessionSummary>('/auth/session', {
+    cache: 'no-store',
+  });
 }
 
 export function loginAdminRequest(

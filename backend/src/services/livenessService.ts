@@ -28,7 +28,7 @@ export type LivenessStep = 'TURN_LEFT' | 'TURN_RIGHT' | 'TURN_ANY';
 
 export const LIVENESS_FRAME_COUNT = 3;
 
-const CHALLENGE_TTL_MS = 90_000;
+const CHALLENGE_TTL_MS = 180_000;
 const MIN_CHALLENGE_AGE_MS = 800;
 const MAX_ACTIVE_CHALLENGES = 5_000;
 
@@ -127,6 +127,14 @@ export function consumeLivenessChallenge(
     challenge.purpose !== purpose ||
     challenge.expiresAt <= now
   ) {
+    console.warn('[LIVENESS_CHALLENGE_INVALID]', {
+      challengeId,
+      hasChallenge: Boolean(challenge),
+      participantMatch: challenge ? challenge.participantId === participantId : false,
+      purposeMatch: challenge ? challenge.purpose === purpose : false,
+      expiredMs: challenge ? now - challenge.expiresAt : null,
+      activeCount: activeChallenges.size,
+    });
     throw AppError.badRequest(
       'Sesi pemeriksaan keaslian wajah sudah kedaluwarsa atau tidak valid. Silakan ulangi pemindaian wajah.',
       'LIVENESS_CHALLENGE_INVALID',

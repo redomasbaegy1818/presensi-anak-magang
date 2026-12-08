@@ -27,6 +27,7 @@ import type {
 } from '../validation/authSchemas.js';
 
 export function handleGetSession(req: Request, res: Response): void {
+  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(buildSessionSummary(req.authUser));
 }
 
