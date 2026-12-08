@@ -14,15 +14,32 @@ export const DEFAULT_ATTENDANCE_SETTING = {
   officeRadiusMeters: 150,
 };
 
+const SETTING_CACHE_TTL_MS = 30_000;
+type AttendanceSettingRow = Awaited<ReturnType<typeof prisma.attendanceSetting.upsert>>;
+let cachedSetting: { expiresAt: number; value: AttendanceSettingRow } | null = null;
+
 export async function getOrCreateAttendanceSetting() {
-  return prisma.attendanceSetting.upsert({
+  const now = Date.now();
+  if (cachedSetting && cachedSetting.expiresAt > now) {
+    return cachedSetting.value;
+  }
+
+  const existing = await prisma.attendanceSetting.findUnique({
     where: { id: 1 },
-    create: {
-      id: 1,
-      ...DEFAULT_ATTENDANCE_SETTING,
-    },
-    update: {},
   });
+  const value =
+    existing ??
+    (await prisma.attendanceSetting.upsert({
+      where: { id: 1 },
+      create: {
+        id: 1,
+        ...DEFAULT_ATTENDANCE_SETTING,
+      },
+      update: {},
+    }));
+
+  cachedSetting = { expiresAt: now + SETTING_CACHE_TTL_MS, value };
+  return value;
 }
 
 export async function getAttendanceSettingForAdmin() {
@@ -69,6 +86,7 @@ export async function updateAttendanceSettingByAdmin(
   input: UpdateAttendanceSettingInput,
 ) {
   await getOrCreateAttendanceSetting();
+  cachedSetting = null;
   return prisma.attendanceSetting.update({
     where: { id: 1 },
     data: {

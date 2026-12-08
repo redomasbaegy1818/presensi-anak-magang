@@ -36,6 +36,7 @@ import {
 import {
   consumeLivenessChallenge,
   evaluateLivenessFrames,
+  runWithChallengeIdempotency,
   type LivenessFrame,
 } from './livenessService.js';
 
@@ -199,7 +200,12 @@ export async function markParticipantAttendance(
     longitude?: number;
   },
 ): Promise<AttendanceMarkResult> {
-  const now = options?.now ?? new Date();
+  return runWithChallengeIdempotency(
+    challengeId,
+    participantId,
+    'ATTENDANCE',
+    async () => {
+      const now = options?.now ?? new Date();
   const participant = await findParticipantById(participantId);
 
   if (!participant || !participant.user.isActive || participant.status !== 'ACTIVE') {
@@ -415,6 +421,8 @@ export async function markParticipantAttendance(
     }
     throw error;
   }
+    },
+  );
 }
 
 export async function getParticipantAttendanceHistory(

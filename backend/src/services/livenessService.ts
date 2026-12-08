@@ -305,3 +305,52 @@ export async function evaluateLivenessFrames(
     centerFrame,
   };
 }
+
+const CHALLENGE_RESULT_TTL_MS = 60_000;
+
+interface CachedChallengeWork {
+  expiresAt: number;
+  promise: Promise<unknown>;
+}
+
+const challengeIdempotencyMap = new Map<string, CachedChallengeWork>();
+
+function pruneChallengeIdempotency(now: number): void {
+  for (const [key, entry] of challengeIdempotencyMap) {
+    if (entry.expiresAt <= now) {
+      challengeIdempotencyMap.delete(key);
+    }
+  }
+}
+
+/**
+ * Deduplicates in-flight and recently-succeeded requests sharing the same
+ * liveness challengeId so network/proxy retries do not trigger false 400 errors.
+ */
+export function runWithChallengeIdempotency<T>(
+  challengeId: string,
+  participantId: string,
+  purpose: LivenessPurpose,
+  work: () => Promise<T>,
+): Promise<T> {
+  const now = Date.now();
+  pruneChallengeIdempotency(now);
+
+  const key = `${purpose}:${participantId}:${challengeId}`;
+  const existing = challengeIdempotencyMap.get(key);
+  if (existing && existing.expiresAt > now) {
+    return existing.promise as Promise<T>;
+  }
+
+  const promise = work().catch((error: unknown) => {
+    challengeIdempotencyMap.delete(key);
+    throw error;
+  });
+
+  challengeIdempotencyMap.set(key, {
+    expiresAt: now + CHALLENGE_RESULT_TTL_MS,
+    promise,
+  });
+
+  return promise;
+}

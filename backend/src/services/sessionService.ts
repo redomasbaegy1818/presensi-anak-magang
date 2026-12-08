@@ -6,6 +6,27 @@ import { hashSessionToken } from '../utils/crypto.js';
 
 export type { UserRole };
 
+const SESSION_CACHE_TTL_MS = 15_000;
+
+interface CachedSessionEntry {
+  expiresAt: number;
+  user: AuthUserContext;
+}
+
+const sessionCache = new Map<string, CachedSessionEntry>();
+
+export function invalidateSessionCacheByTokenHash(tokenHash: string): void {
+  sessionCache.delete(tokenHash);
+}
+
+export function invalidateSessionCacheByUserId(userId: string): void {
+  for (const [hash, entry] of sessionCache) {
+    if (entry.user.userId === userId) {
+      sessionCache.delete(hash);
+    }
+  }
+}
+
 export interface AuthParticipantSummary {
   id: string;
   fullName: string;
@@ -36,6 +57,11 @@ export async function resolveSessionByToken(
   }
 
   const tokenHash = hashSessionToken(token);
+  const nowMs = Date.now();
+  const cached = sessionCache.get(tokenHash);
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.user;
+  }
 
   try {
     const session = await prisma.session.findUnique({
@@ -74,13 +100,14 @@ export async function resolveSessionByToken(
     }
 
     if (session.expiresAt <= new Date()) {
+      sessionCache.delete(tokenHash);
       await prisma.session.deleteMany({ where: { id: session.id } });
       return null;
     }
 
     const p = session.user.participant;
 
-    return {
+    const context: AuthUserContext = {
       userId: session.user.id,
       email: session.user.email,
       username: session.user.username,
@@ -97,6 +124,13 @@ export async function resolveSessionByToken(
           }
         : null,
     };
+
+    sessionCache.set(tokenHash, {
+      expiresAt: Math.min(session.expiresAt.getTime(), nowMs + SESSION_CACHE_TTL_MS),
+      user: context,
+    });
+
+    return context;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientInitializationError ||

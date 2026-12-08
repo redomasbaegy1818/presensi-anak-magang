@@ -20,8 +20,10 @@ import {
 import {
   consumeLivenessChallenge,
   evaluateLivenessFrames,
+  runWithChallengeIdempotency,
   type LivenessFrame,
 } from './livenessService.js';
+import { invalidateSessionCacheByUserId } from './sessionService.js';
 
 export type FaceVerificationState =
   | 'verified'
@@ -86,7 +88,12 @@ export async function registerParticipantFace(
   challengeId: string,
   actorUserId?: string,
 ): Promise<FaceRegistrationOutcome> {
-  const participant = await findParticipantById(participantId);
+  return runWithChallengeIdempotency(
+    challengeId,
+    participantId,
+    'FACE_REGISTRATION',
+    async () => {
+      const participant = await findParticipantById(participantId);
   if (!participant || participant.status !== 'ACTIVE') {
     throw AppError.forbidden(
       'Status kepesertaan Anda tidak aktif untuk pendaftaran wajah.',
@@ -207,17 +214,21 @@ export async function registerParticipantFace(
     qualityScore: extracted.confidence,
   });
 
-  return {
-    registered: true,
-    status: 'registered',
-    reason: 'ok',
-    bbox: extracted.bbox,
-    registeredAt: saved.registeredAt.toISOString(),
-    updatedAt: saved.updatedAt.toISOString(),
-    message: isUpdate
-      ? 'Data wajah berhasil diperbarui.'
-      : 'Wajah berhasil didaftarkan.',
-  };
+      invalidateSessionCacheByUserId(participant.userId);
+
+      return {
+        registered: true,
+        status: 'registered',
+        reason: 'ok',
+        bbox: extracted.bbox,
+        registeredAt: saved.registeredAt.toISOString(),
+        updatedAt: saved.updatedAt.toISOString(),
+        message: isUpdate
+          ? 'Data wajah berhasil diperbarui.'
+          : 'Wajah berhasil didaftarkan.',
+      };
+    },
+  );
 }
 
 /**

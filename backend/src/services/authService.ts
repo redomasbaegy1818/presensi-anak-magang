@@ -21,6 +21,7 @@ import {
   incrementResetCodeAttempts,
 } from '../repositories/passwordResetRepository.js';
 import { AppError } from '../utils/appError.js';
+import { invalidateSessionCacheByTokenHash } from './sessionService.js';
 import {
   createSessionTokenPair,
   hashPassword,
@@ -255,6 +256,7 @@ export async function registerParticipant(input: ParticipantRegisterInput) {
 export async function logoutByToken(rawToken: string | undefined): Promise<void> {
   if (!rawToken) return;
   const tokenHash = hashSessionToken(rawToken);
+  invalidateSessionCacheByTokenHash(tokenHash);
   await deleteSessionByTokenHash(tokenHash);
 }
 
